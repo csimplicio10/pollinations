@@ -1,0 +1,114 @@
+name: Quest 16856 - isolated baseline comparison
+
+on:
+  push:
+    branches: [test/quest-16856-validation]
+    paths: [.github/workflows/quest-16856-validation.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    if: github.repository == 'csimplicio10/pollinations'
+    name: ${{ matrix.version }} / shard ${{ matrix.shard }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [baseline, candidate]
+        shard: [1, 2, 3]
+    env:
+      TEST_ENV: test
+      TEST_VCR_MODE: replay-only
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ matrix.version == 'baseline' && 'ac0b7899777984d28d321a205c3e9705b6f27609' || 'c14f60b0e4f4685439b9463392e38b183679d343' }}
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - name: Record exact source
+        run: |
+          mkdir -p "$RUNNER_TEMP/quest-results"
+          git rev-parse HEAD > "$RUNNER_TEMP/quest-results/commit.txt"
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Run generation service tests (recorded responses only)
+        shell: bash
+        run: |
+          set +e
+          npm run test --workspace pollinations-gen -- --shard=${{ matrix.shard }}/3 --reporter=default --reporter=json "--outputFile.json=$RUNNER_TEMP/quest-results/vitest.json"
+          code=$?
+          printf '%s\n' "$code" > "$RUNNER_TEMP/quest-results/exit.txt"
+          exit "$code"
+      - name: Upload test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quest-${{ matrix.version }}-${{ matrix.shard }}
+          path: ${{ runner.temp }}/quest-results/
+          retention-days: 5
+
+  compare:
+    if: always() && github.repository == 'csimplicio10/pollinations'
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: quest-*
+          path: evidence
+      - name: Compare test results by file and full test name
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const data = {};
+          let incomplete = false;
+          for (const version of ['baseline', 'candidate']) {
+            const tests = new Map();
+            const failedFiles = new Set();
+            let passed = 0, failed = 0, pending = 0;
+            for (const shard of [1, 2, 3]) {
+              const dir = 'evidence/quest-' + version + '-' + shard;
+              if (!fs.existsSync(dir + '/vitest.json') || !fs.existsSync(dir + '/exit.txt')) {
+                console.log('Missing evidence: ' + version + '/' + shard);
+                incomplete = true;
+                continue;
+              }
+              const j = JSON.parse(fs.readFileSync(dir + '/vitest.json', 'utf8'));
+              passed += j.numPassedTests || 0;
+              failed += j.numFailedTests || 0;
+              pending += j.numPendingTests || 0;
+              for (const file of j.testResults || []) {
+                const relative = (file.name || '').split('/gen.pollinations.ai/').pop();
+                if (file.status === 'failed') failedFiles.add(relative);
+                for (const t of file.assertionResults || []) {
+                  tests.set(relative + ' :: ' + (t.fullName || t.title), t.status);
+                }
+              }
+            }
+            data[version] = {passed, failed, pending, tests, failedFiles};
+          }
+          const b = data.baseline, c = data.candidate;
+          const lines = ['## Quest 16856 test comparison', '', '| Version | Passed | Failed | Pending |', '|---|---:|---:|---:|', ...['baseline','candidate'].map(v => '| '+v+' | '+data[v].passed+' | '+data[v].failed+' | '+data[v].pending+' |'), '', incomplete ? '**INCOMPLETE: missing shard evidence; classifications are provisional.**' : 'All six shard reports were collected.', ''];
+          for (const [label, items] of [
+            ['Failures on both versions', [...c.tests].filter(([k,s]) => s === 'failed' && b.tests.get(k) === 'failed').map(([k])=>k)],
+            ['Candidate failures not reproduced on baseline', [...c.tests].filter(([k,s]) => s === 'failed' && b.tests.get(k) !== 'failed').map(([k])=>k)],
+            ['Baseline failures not reproduced on candidate', [...b.tests].filter(([k,s]) => s === 'failed' && c.tests.get(k) !== 'failed').map(([k])=>k)],
+            ['Failed files (baseline)', [...b.failedFiles]],
+            ['Failed files (candidate)', [...c.failedFiles]]
+          ]) {
+            lines.push('### '+label, ...(items.length ? items.map(x=>'- '+x) : ['- None observed']), '');
+          }
+          lines.push('Differences are observations, not proof of causality. Re-run any candidate-only failures before attributing them to the PR.');
+          const report = lines.join('\n');
+          console.log(report);
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, report + '\n');
+          if (incomplete) process.exitCode = 1;
+          NODE
