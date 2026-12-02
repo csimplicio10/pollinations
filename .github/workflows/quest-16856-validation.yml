@@ -26,7 +26,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ matrix.version == 'baseline' && 'ac0b7899777984d28d321a205c3e9705b6f27609' || 'c14f60b0e4f4685439b9463392e38b183679d343' }}
+          ref: ${{ matrix.version == 'baseline' && 'ac0b7899777984d28d321a205c3e9705b6f27609' || 'cd96a953061dd012c8e89f1a1530d113e77aa3b0' }}
           persist-credentials: false
       - uses: actions/setup-node@v5
         with:
@@ -37,6 +37,9 @@ jobs:
           git rev-parse HEAD > "$RUNNER_TEMP/quest-results/commit.txt"
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
+      - name: Check modified TypeScript files with Biome
+        if: matrix.version == 'candidate' && matrix.shard == 1
+        run: npx --no-install biome check gen.pollinations.ai/src/index.ts gen.pollinations.ai/test/index.test.ts
       - name: Run generation service tests (recorded responses only)
         shell: bash
         run: |
