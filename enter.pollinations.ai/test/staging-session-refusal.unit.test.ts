@@ -30,13 +30,20 @@ describe("Dashboard staging session refusal", () => {
     });
 
     function mockSession(response: Response) {
-        return vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-            const url = new URL(String(input));
-            if (url.pathname === "/api/session-token") return response;
-            return Response.json({
-                authorization: new Headers(init?.headers).get("Authorization"),
-            }, { status: 200 });
-        });
+        return vi
+            .spyOn(globalThis, "fetch")
+            .mockImplementation(async (input, init) => {
+                const url = new URL(String(input));
+                if (url.pathname === "/api/session-token") return response;
+                return Response.json(
+                    {
+                        authorization: new Headers(init?.headers).get(
+                            "Authorization",
+                        ),
+                    },
+                    { status: 200 },
+                );
+            });
     }
 
     it("opens the existing staging refusal page without issuing a token", async () => {
@@ -50,12 +57,15 @@ describe("Dashboard staging session refusal", () => {
         [401, refusal],
         [403, { error: { message: "Permission denied" } }],
         [403, { error: { message: "Account suspended" } }],
-    ])("does not redirect for unrelated response %i %j", async (status, body) => {
-        mockSession(Response.json(body, { status }));
-        const result = await genFetch("/account/profile");
-        expect(await result.json()).toEqual({ authorization: null });
-        expect(replace).not.toHaveBeenCalled();
-    });
+    ])(
+        "does not redirect for unrelated response %i %j",
+        async (status, body) => {
+            mockSession(Response.json(body, { status }));
+            const result = await genFetch("/account/profile");
+            expect(await result.json()).toEqual({ authorization: null });
+            expect(replace).not.toHaveBeenCalled();
+        },
+    );
 
     it("does not redirect for a non-JSON 403", async () => {
         mockSession(new Response("Forbidden", { status: 403 }));
@@ -73,7 +83,9 @@ describe("Dashboard staging session refusal", () => {
     it("keeps a valid session token and does not redirect", async () => {
         mockSession(Response.json({ token: "session-test", expiresIn: 3600 }));
         const result = await genFetch("/account/profile");
-        expect(await result.json()).toEqual({ authorization: "Bearer session-test" });
+        expect(await result.json()).toEqual({
+            authorization: "Bearer session-test",
+        });
         expect(replace).not.toHaveBeenCalled();
     });
 });
