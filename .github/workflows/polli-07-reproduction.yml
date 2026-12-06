@@ -1,4 +1,4 @@
-name: POLLI-07 isolated reproduction
+name: POLLI-07 full SDK validation
 "on":
   push:
     branches: ["investigate/polli-07-sdk-stream-cleanup"]
@@ -16,4 +16,10 @@ jobs:
         with:
           node-version: "24"
       - run: npm ci
-      - run: npm test --workspace @pollinations/sdk -- src/react/chat-transport.test.tsx
+      - run: npm test --workspace @pollinations/sdk
+      - run: npm run typecheck --workspace @pollinations/sdk
+      - run: npm run build --workspace @pollinations/sdk
+      - run: npx --no-install @biomejs/biome check --write packages/sdk/src/react/chat-transport.ts packages/sdk/src/react/chat-transport.test.tsx
+      - run: git diff --exit-code -- packages/sdk/src/react/chat-transport.ts packages/sdk/src/react/chat-transport.test.tsx
+      - run: npm install --prefix packages/sdk --workspaces=false --package-lock-only --ignore-scripts
+      - run: git diff --exit-code -- packages/sdk/package-lock.json
