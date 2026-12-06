@@ -267,9 +267,9 @@ describe("keys list empty output", () => {
         await keysCommand.parseAsync(["list"], { from: "user" });
 
         expect(stdout).not.toHaveBeenCalled();
-        expect(stderr.mock.calls.map(([chunk]) => String(chunk)).join("")).toContain(
-            "No API keys found.",
-        );
+        expect(
+            stderr.mock.calls.map(([chunk]) => String(chunk)).join(""),
+        ).toContain("No API keys found.");
     });
 
     it("preserves non-empty JSON rows without table formatting", async () => {
@@ -298,4 +298,17 @@ describe("keys list empty output", () => {
         ).rejects.toMatchObject({ code: 1 });
         expect(stdout).not.toHaveBeenCalled();
     });
+    it.each([{}, { data: null }, { data: {} }])(
+        "rejects an invalid list envelope in JSON mode: %j",
+        async (payload) => {
+            const { fetch, stdout } = prepare(null);
+            setOutputMode("json");
+            fetch.mockResolvedValue(Response.json(payload));
+
+            await expect(
+                keysCommand.parseAsync(["list"], { from: "user" }),
+            ).rejects.toMatchObject({ code: 1 });
+            expect(stdout).not.toHaveBeenCalled();
+        },
+    );
 });
