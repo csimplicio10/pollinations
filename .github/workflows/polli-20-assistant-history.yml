@@ -16,7 +16,11 @@ jobs:
         with:
           node-version: "24"
       - run: npm ci
-      - run: npm test --workspace pollinations-mcp-core
-      - run: npm test --workspace pollinations-mcp-worker
+      - run: npm ci --prefix packages/mcp
+      - run: npm test --prefix packages/mcp
+      - run: |
+          bash -c "$(node -p 'require("./deploy.json").install')"
+          npm test
+        working-directory: apps/mcp/pollinations
       - run: npx --no-install @biomejs/biome check --write packages/mcp/src/services/textService.js packages/mcp/test/textService.test.js
       - run: git diff --exit-code -- packages/mcp
