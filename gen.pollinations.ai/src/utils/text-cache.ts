@@ -13,6 +13,7 @@ import {
     SAFETY_HEADER_NAME,
     type SafetyFeature,
 } from "@shared/schemas/safety.ts";
+import { createParser } from "eventsource-parser";
 import stableStringify from "fast-json-stable-stringify";
 import type { Context } from "hono";
 import { parseBooleanLike } from "@/util.ts";
@@ -47,21 +48,27 @@ function isStreamingErrorResponse(
         return false;
     }
 
-    const text = new TextDecoder().decode(body);
-    if (/(?:^|\r?\n)event:\s*error(?:\r?\n|$)/m.test(text)) return true;
-
-    return text.split(/\r?\n/).some((line) => {
-        if (!line.startsWith("data:")) return false;
-        try {
-            const event = JSON.parse(line.slice("data:".length).trim());
-            return Boolean(
-                (event && typeof event === "object" && "error" in event) ||
-                    chatCompletionChoiceError(event),
-            );
-        } catch {
-            return false;
-        }
+    let failed = false;
+    const parser = createParser({
+        onEvent(message) {
+            if (message.event === "error") {
+                failed = true;
+                return;
+            }
+            try {
+                const event = JSON.parse(message.data);
+                failed ||= Boolean(
+                    (event && typeof event === "object" && "error" in event) ||
+                        chatCompletionChoiceError(event),
+                );
+            } catch {
+                // Non-JSON events (including [DONE]) are not error payloads.
+            }
+        },
     });
+    parser.feed(`${new TextDecoder().decode(body)}\n\n`);
+    parser.reset({ consume: true });
+    return failed;
 }
 
 function hasActiveSafety(value: unknown): boolean {
