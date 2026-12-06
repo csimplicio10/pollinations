@@ -1,0 +1,88 @@
+name: POLLI-33-34 protocol and cache regression audit
+"on":
+  push:
+    branches: ["investigate/polli-33-34-protocol-cache"]
+permissions:
+  contents: read
+jobs:
+  protocol:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TEST_VCR_MODE: replay
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - name: Apply validated protocol patches
+        run: |
+          set -euo pipefail
+          a=057da207097062a16454019e85ae88bf75315665
+          b=f0ce22770ec7edae14a84790e9859b6ebc1bfb04
+          ba=bbe581c5db3a43d0a40e9d840cf9708a2cda6898
+          bb=2f2560686d88861e956c74103d517a98c6fac997
+          git fetch --no-tags --depth=1 origin "$a" "$b" "$ba" "$bb"
+          git diff --binary "$ba" "$a" -- gen.pollinations.ai | git apply --index
+          git diff --binary "$bb" "$b" -- gen.pollinations.ai | git apply --index
+          git diff --cached --check
+      - run: npm ci
+      - run: npm test --workspace pollinations-gen -- test/text/responsesChatAdapter.test.ts test/text/responsesAdaptedChat.test.ts test/text/responses.test.ts test/text/streamUsageFraming.test.ts test/media-responses.test.ts test/text/agents/runtime.test.ts test/text/agents/responses.test.ts
+      - run: npm run typecheck --workspace pollinations-gen
+  cache:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TEST_VCR_MODE: replay
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - name: Exercise candidate cache framing with an interrupted origin
+        run: |
+          set -euo pipefail
+          a=b370f748525bc4af488978f0fd58423ba7d0ba00
+          b=2f2560686d88861e956c74103d517a98c6fac997
+          git fetch --no-tags --depth=1 origin "$a" "$b"
+          git diff --binary "$b" "$a" -- gen.pollinations.ai | git apply --index
+          python - <<'PY'
+          from pathlib import Path
+          p=Path("gen.pollinations.ai/test/text-cache.test.ts")
+          s=p.read_text()
+          anchor='describe("text cache", () => {'
+          assert s.count(anchor)==1
+          p.write_text(s.replace(anchor,anchor+'''
+              it("does not reuse an SSE response interrupted by an origin error", async () => {
+                  let hits = 0;
+                  const app = new Hono<TestEnv>()
+                      .use("*", async (c, next) => {
+                          c.set("log", testLog);
+                          c.set("requestId", "interrupted");
+                          await next();
+                      })
+                      .get("/interrupted", textCache, () => {
+                          hits++;
+                          return new Response(new ReadableStream<Uint8Array>({
+                              start(controller) {
+                                  controller.error(new Error("synthetic origin interruption"));
+                              },
+                          }), { headers: { "Content-Type": "text/event-stream" } });
+                      });
+                  const env = createTextCacheEnv();
+                  for (let i = 0; i < 2; i++) {
+                      const result = await dispatch(app, "/interrupted", undefined, env);
+                      expect(result.response.headers.get("X-Cache")).toBe("MISS");
+                      await expect(result.response.text()).rejects.toThrow();
+                      await result.wait();
+                  }
+                  expect(hits).toBe(2);
+              });
+          '''))
+          PY
+      - run: npm ci
+      - run: npm test --workspace pollinations-gen -- test/text-cache.test.ts test/text/streamUsageFraming.test.ts
