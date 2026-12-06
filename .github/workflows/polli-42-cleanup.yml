@@ -13,13 +13,14 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: 4d91f2c866a1d297145c814bae9f03c253dfec75
-          fetch-depth: 0
+          ref: 81620299d49fc7e512b1aa9a920bb1e5921d0e27
           persist-credentials: false
       - uses: actions/setup-node@v5
         with:
           node-version: "24"
-      - run: git diff --check b2b0860e03a66d1293b7ae3b570df5ef41e3cf74 HEAD
+      - run: |
+          git fetch --no-tags --depth=1 origin b2b0860e03a66d1293b7ae3b570df5ef41e3cf74
+          git diff --check b2b0860e03a66d1293b7ae3b570df5ef41e3cf74 HEAD
       - run: npm ci
       - run: npm test --workspace pollinations-gen -- test/large-chat-body-cleanup.test.ts test/large-chat-body.test.ts --testTimeout 30000
       - run: npm run typecheck --workspace pollinations-gen
