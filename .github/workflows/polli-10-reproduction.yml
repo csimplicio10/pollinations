@@ -1,0 +1,20 @@
+name: POLLI-10 infra-watch test reproduction
+"on":
+  push:
+    branches: ["investigate/polli-10-infra-watch-ci"]
+permissions:
+  contents: read
+jobs:
+  infra-watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci
+      - run: npm ci --prefix operations/monitoring/infra-watch
+      - run: npm test --prefix operations/monitoring/infra-watch
