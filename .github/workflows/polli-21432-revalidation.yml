@@ -1,0 +1,23 @@
+name: PR 21432 docs revalidation
+"on":
+  push:
+    branches: ["investigate/polli-21432-docs-revalidation"]
+permissions:
+  contents: read
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TEST_VCR_MODE: replay
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci
+      - run: npm test --workspace pollinations-gen -- test/docs.test.ts test/api-examples.test.ts test/link-headers.test.ts test/oauth-protected-resource.test.ts test/openapi-json.test.ts
+      - run: npm run typecheck --workspace pollinations-gen
+      - run: git diff --check HEAD~2 HEAD
