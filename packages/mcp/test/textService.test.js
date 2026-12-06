@@ -206,7 +206,11 @@ test("generateText forwards legacy function-call history after schema parsing", 
 for (const [name, assistant] of [
     [
         "refusal",
-        { role: "assistant", content: null, refusal: "Cannot answer this request." },
+        {
+            role: "assistant",
+            content: null,
+            refusal: "Cannot answer this request.",
+        },
     ],
     [
         "reasoning context accompanying a tool call",
@@ -225,7 +229,12 @@ for (const [name, assistant] of [
     ],
     [
         "nullable provider fields",
-        { role: "assistant", content: "Hello", refusal: null, reasoning_content: null },
+        {
+            role: "assistant",
+            content: "Hello",
+            refusal: null,
+            reasoning_content: null,
+        },
     ],
 ]) {
     test(`generateText preserves assistant ${name} in conversation history`, async (t) => {
@@ -245,10 +254,16 @@ for (const [name, assistant] of [
         );
         const messages = [{ role: "user", content: "Hello" }, assistant];
         if (assistant.tool_calls)
-            messages.push({ role: "tool", tool_call_id: "call_1", content: "Sunny" });
+            messages.push({
+                role: "tool",
+                tool_call_id: "call_1",
+                content: "Sunny",
+            });
         else messages.push({ role: "user", content: "Continue" });
         const params = z.object(shape).parse({ model: "test-model", messages });
-        await generateText(params, { http: { authInfo: { token: "sk_test" } } });
+        await generateText(params, {
+            http: { authInfo: { token: "sk_test" } },
+        });
         assert.deepEqual(sent.messages, messages);
     });
 }
