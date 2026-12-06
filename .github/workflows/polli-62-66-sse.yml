@@ -17,9 +17,9 @@ jobs:
           node-version: "24"
       - name: Extract exact baseline and candidate
         run: |
-          git fetch --no-tags --depth=1 origin 3d301ba47dcc651d1d31efae2dc050b4bce87dcf
+          git fetch --no-tags --depth=1 origin 1472dc11f77d30fbe1ad0823ad77133c5ccbf646
           git show HEAD:gen.pollinations.ai/src/text/validatedSSEStream.ts > /tmp/original.mts
-          git show 3d301ba47dcc651d1d31efae2dc050b4bce87dcf:gen.pollinations.ai/src/text/validatedSSEStream.ts > /tmp/candidate.mts
+          git show 1472dc11f77d30fbe1ad0823ad77133c5ccbf646:gen.pollinations.ai/src/text/validatedSSEStream.ts > /tmp/candidate.mts
       - name: Differential test and paired benchmark
         run: |
           cat > /tmp/equivalence.mjs <<'JS'
@@ -108,7 +108,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: 3d301ba47dcc651d1d31efae2dc050b4bce87dcf
+          ref: 1472dc11f77d30fbe1ad0823ad77133c5ccbf646
           persist-credentials: false
       - uses: actions/setup-node@v5
         with:
