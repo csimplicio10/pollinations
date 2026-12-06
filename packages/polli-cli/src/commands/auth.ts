@@ -67,17 +67,38 @@ async function pollForToken(
     while (Date.now() + pollMs < deadline) {
         await new Promise((r) => setTimeout(r, pollMs));
 
-        const res = await fetch(`${ENTER_URL}/api/device/token`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                device_code: deviceCode,
-                grant_type: "urn:ietf:params:oauth:grant-type:device_code",
-            }),
-        });
+        const remaining = deadline - Date.now();
+        if (remaining <= 0) break;
 
-        const body = (await res.json()) as DeviceTokenResponse;
-        if (res.ok && body.access_token) return body;
+        // Bound each request (including its body) by the code's remaining
+        // lifetime. RFC 8628 §3.5 calls for slower polling after a timeout.
+        const controller = new AbortController();
+        const timeout = setTimeout(
+            () => controller.abort(),
+            Math.min(15_000, remaining),
+        );
+        let body: DeviceTokenResponse;
+        try {
+            const res = await fetch(`${ENTER_URL}/api/device/token`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    device_code: deviceCode,
+                    grant_type: "urn:ietf:params:oauth:grant-type:device_code",
+                }),
+                signal: controller.signal,
+            });
+            body = (await res.json()) as DeviceTokenResponse;
+            if (res.ok && body.access_token) return body;
+        } catch (error) {
+            if (!controller.signal.aborted && !(error instanceof TypeError)) {
+                throw error;
+            }
+            pollMs *= 2;
+            continue;
+        } finally {
+            clearTimeout(timeout);
+        }
         if (body.error === "slow_down") {
             pollMs += 5_000;
             continue;
