@@ -78,9 +78,7 @@ it("does not silently discard an invalid JSON event before DONE", async () => {
 it.each(["null", "42", "[]"])(
     "rejects a non-object JSON event (%s)",
     async (payload) => {
-        const response = new Response(
-            `data: ${payload}\n\ndata: [DONE]\n\n`,
-        );
+        const response = new Response(`data: ${payload}\n\ndata: [DONE]\n\n`);
         await expect(streamSSE(response).next()).rejects.toThrow(
             "Invalid SSE event payload",
         );
@@ -118,4 +116,20 @@ it("preserves usage and ignores comment-only events", async () => {
     }
     expect(chunks).toEqual(["ok"]);
     expect(usage).toEqual([7]);
+});
+
+it("accepts a line-terminated DONE marker at EOF", async () => {
+    const response = new Response(
+        'data: {"choices":[{"delta":{"content":"ok"}}]}\n\ndata: [DONE]\n',
+    );
+    const chunks: string[] = [];
+    for await (const chunk of streamSSE(response)) chunks.push(chunk);
+    expect(chunks).toEqual(["ok"]);
+});
+
+it("does not use DONE to hide an unfinished preceding data field", async () => {
+    const response = new Response('data: {"choices":[]}\ndata: [DONE]\n');
+    await expect(streamSSE(response).next()).rejects.toThrow(
+        "Stream interrupted before [DONE]",
+    );
 });
