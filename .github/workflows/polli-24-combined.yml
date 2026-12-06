@@ -1,0 +1,120 @@
+name: POLLI-24 combined CI and Responses
+"on":
+  push:
+    branches: ["investigate/polli-24-combined-ci-responses"]
+permissions:
+  contents: read
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - name: Combine pinned CI patches
+        run: |
+          set -euo pipefail
+          a=59823bd7f45f06530c53e45dc6ff7b0c821ae979
+          b=e3e724307191d414c3d79eadb67529b5792eed5e
+          ba=43512f6672ea9d12ccb060816166f10fa5dbae47
+          bb=13f5ad592742b3deaf32791a1c5b1893c4368035
+          git fetch --no-tags --depth=1 origin "$a" "$b" "$ba" "$bb"
+          git diff --binary "$ba" "$a" -- .github/workflows/ci-pull-request-checks.yml | git apply --index
+          git diff --binary "$bb" "$b" -- .github/workflows/ci-pull-request-checks.yml | git apply --index
+          git diff --cached --check
+          git diff --cached --stat
+      - name: Exercise actual combined CI selectors
+        run: |
+          python - <<'PY'
+          import pathlib, tempfile, subprocess, os, re
+          workflow = pathlib.Path('.github/workflows/ci-pull-request-checks.yml').read_text()
+          selectors = dict(re.findall(r'id: (enter-frontend|website-files)\n        run: \|\n(.*?)(?=\n      -|\n  #|\n  [a-z])', workflow, re.S))
+          assert set(selectors) == {'enter-frontend', 'website-files'}
+          infra = re.search(r'\n  infra-watch:\n(.*?)(?=\n  [a-z][\w-]*:)', workflow, re.S).group(1)
+          selectors['infra-watch'] = re.search(r'id: changes\n        run: \|\n(.*?)(?=\n      -)', infra, re.S).group(1)
+          gate = workflow.split('\n  gate:\n',1)[1]
+          assert 'infra-watch' in re.search(r'needs: \[([^\]]+)\]', gate).group(1).split(', ')
+          assert all("'%s'" % x in gate for x in ['failure', 'cancelled', 'skipped'])
+          cases = [
+              ('package.json', True, True, True),
+              ('package-lock.json', True, True, True),
+              ('packages/sdk/src/client.ts', True, True, False),
+              ('packages/ui/src/index.ts', True, True, False),
+              ('README.md', False, False, False),
+              ('packages/polli-cli/src/lib/stream.ts', False, False, False),
+              ('pollinations.ai/package.json', False, True, False),
+              ('enter.pollinations.ai/package.json', True, False, False),
+              ('operations/monitoring/infra-watch/src/worker.ts', False, False, True),
+              ('shared/billing/internal-automation.ts', True, False, True),
+              ('enter.pollinations.ai/drizzle/0001_fixture.sql', True, False, True),
+              ('.github/workflows/ci-pull-request-checks.yml', False, False, True),
+          ]
+          count = 0
+          for idx, name in enumerate(['enter-frontend','website-files','infra-watch'], 1):
+              body = '\n'.join(line[10:] for line in selectors[name].splitlines() if line.startswith('          '))
+              assert body
+              for case in cases:
+                  filename, expected = case[0], case[idx]
+                  with tempfile.TemporaryDirectory() as folder:
+                      def git(*args):
+                          subprocess.run(['git', *args], cwd=folder, check=True, capture_output=True)
+                      git('init', '-q')
+                      git('config', 'user.name', 'CI fixture')
+                      git('config', 'user.email', 'fixture@example.invalid')
+                      git('commit', '--allow-empty', '-qm', 'base')
+                      file = pathlib.Path(folder, filename)
+                      file.parent.mkdir(parents=True, exist_ok=True)
+                      file.write_text('fixture')
+                      git('add', '--', filename)
+                      git('commit', '-qm', 'change')
+                      output = pathlib.Path(folder, '.git', 'output')
+                      output.write_text('')
+                      subprocess.run(['bash','-e','-c',body],cwd=folder,env={**os.environ,'GITHUB_OUTPUT':str(output)},check=True)
+                      key = 'changed=true' if name == 'infra-watch' else 'any_changed=true'
+                      assert (key in output.read_text()) == expected, (name,filename,expected,output.read_text())
+                      count += 1
+                      git('rm','--',filename)
+                      git('commit','-qm','delete')
+                      output.write_text('')
+                      subprocess.run(['bash','-e','-c',body],cwd=folder,env={**os.environ,'GITHUB_OUTPUT':str(output)},check=True)
+                      assert (key in output.read_text()) == expected, (name,filename,'delete',expected,output.read_text())
+                      count += 1
+          print(f'{count}/{count} selector scenarios passed; required gate references Infra Watch')
+          PY
+      - run: npm ci
+      - run: npm ci --prefix operations/monitoring/infra-watch
+      - run: npm test --prefix operations/monitoring/infra-watch
+      - run: git diff --exit-code -- .github/workflows/ci-pull-request-checks.yml
+  responses:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TEST_VCR_MODE: replay
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - name: Combine pinned Responses patches
+        run: |
+          set -euo pipefail
+          a=057da207097062a16454019e85ae88bf75315665
+          b=f0ce22770ec7edae14a84790e9859b6ebc1bfb04
+          ba=bbe581c5db3a43d0a40e9d840cf9708a2cda6898
+          bb=2f2560686d88861e956c74103d517a98c6fac997
+          git fetch --no-tags --depth=1 origin "$a" "$b" "$ba" "$bb"
+          git diff --binary "$ba" "$a" -- gen.pollinations.ai | git apply --index
+          git diff --binary "$bb" "$b" -- gen.pollinations.ai | git apply --index
+          git diff --cached --check
+          git diff --cached --stat
+      - run: npm ci
+      - run: npm test --workspace pollinations-gen -- test/text/responsesChatAdapter.test.ts test/text/responsesAdaptedChat.test.ts test/text/responses.test.ts test/text/streamUsageFraming.test.ts test/media-responses.test.ts test/text/agents/runtime.test.ts test/text/agents/responses.test.ts
+      - run: npm run typecheck --workspace pollinations-gen
+      - run: npx --no-install @biomejs/biome check gen.pollinations.ai/src/text/responses/client.ts gen.pollinations.ai/src/text/responses/chatResponse.ts gen.pollinations.ai/test/text/responsesChatAdapter.test.ts
+      - run: git diff --exit-code -- gen.pollinations.ai
