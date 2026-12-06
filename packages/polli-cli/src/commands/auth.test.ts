@@ -298,3 +298,100 @@ it("reports a revoked stored key as unauthenticated", async () => {
     ).toMatchObject({ authenticated: false });
     expect(saveCredentials).not.toHaveBeenCalled();
 });
+
+describe("device polling network failures", () => {
+    const deviceCode = {
+        device_code: "private-test-code",
+        user_code: "DEMO1234",
+        verification_uri_complete: "https://example.test/authorize",
+        interval: 5,
+        expires_in: 60,
+    };
+
+    it("backs off after a connection failure and resumes polling", async () => {
+        vi.useFakeTimers();
+        vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+        const start = Date.now();
+        const polls: number[] = [];
+        vi.stubGlobal("fetch", async (target: string) => {
+            if (target.endsWith("/api/device/code")) {
+                return Response.json(deviceCode);
+            }
+            if (!target.endsWith("/api/device/token")) {
+                return Response.json({ githubUsername: "local-test" });
+            }
+            polls.push(Date.now() - start);
+            if (polls.length === 1) throw new TypeError("fetch failed");
+            if (polls.length === 2) {
+                return Response.json(
+                    { error: "authorization_pending" },
+                    { status: 400 },
+                );
+            }
+            return Response.json({ access_token: "sk_local_test" });
+        });
+        const result = loginWithDeviceFlow({ browser: false }).then(
+            (key) => ({ key }),
+            (error) => ({ error: String(error) }),
+        );
+        await vi.runAllTimersAsync();
+        expect(await result).toEqual({ key: "sk_local_test" });
+        expect(polls).toEqual([5_000, 15_000, 25_000]);
+        expect(saveCredentials).toHaveBeenCalledExactlyOnceWith({
+            apiKey: "sk_local_test",
+        });
+    });
+
+    it("aborts a stalled token request at the device expiry", async () => {
+        vi.useFakeTimers();
+        vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+        const start = Date.now();
+        let abortedAt: number | undefined;
+        vi.stubGlobal("fetch", async (target: string, init?: RequestInit) => {
+            if (target.endsWith("/api/device/code")) {
+                return Response.json({ ...deviceCode, expires_in: 10 });
+            }
+            return new Promise<Response>((resolve, reject) => {
+                const timer = setTimeout(() => {
+                    resolve(Response.json({ error: "access_denied" }, {
+                        status: 400,
+                    }));
+                }, 30_000);
+                init?.signal?.addEventListener("abort", () => {
+                    clearTimeout(timer);
+                    abortedAt = Date.now() - start;
+                    reject(init.signal?.reason);
+                }, { once: true });
+            });
+        });
+        const result = loginWithDeviceFlow({ browser: false }).then(
+            () => null,
+            (error) => error,
+        );
+        await vi.runAllTimersAsync();
+        expect(await result).toEqual(new ExitSignal(1));
+        expect(abortedAt).toBe(10_000);
+        expect(Date.now() - start).toBe(10_000);
+        expect(saveCredentials).not.toHaveBeenCalled();
+    });
+
+    it("does not retry a terminal OAuth denial", async () => {
+        vi.useFakeTimers();
+        vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+        let polls = 0;
+        vi.stubGlobal("fetch", async (target: string) => {
+            if (target.endsWith("/api/device/code")) {
+                return Response.json(deviceCode);
+            }
+            polls++;
+            return Response.json({ error: "invalid_grant" }, { status: 400 });
+        });
+        const result = expect(
+            loginWithDeviceFlow({ browser: false }),
+        ).rejects.toEqual(new ExitSignal(1));
+        await vi.runAllTimersAsync();
+        await result;
+        expect(polls).toBe(1);
+        expect(saveCredentials).not.toHaveBeenCalled();
+    });
+});
