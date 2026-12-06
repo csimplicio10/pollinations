@@ -1,0 +1,21 @@
+name: POLLI-13 Responses terminal status
+"on":
+  push:
+    branches: ["investigate/polli-13-responses-terminal-status"]
+permissions:
+  contents: read
+jobs:
+  adapter:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TEST_VCR_MODE: replay
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci
+      - run: npm test --workspace pollinations-gen -- test/text/responsesChatAdapter.test.ts
