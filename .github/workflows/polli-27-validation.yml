@@ -1,0 +1,52 @@
+name: POLLI-27 SDK key list envelope
+"on":
+  push:
+    branches: ["investigate/polli-27-sdk-key-list-envelope"]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci
+      - name: Reproduce against unchanged source
+        run: |
+          set +e
+          npm test --workspace @pollinations/sdk -- src/key-list-envelope.test.ts > /tmp/baseline.log 2>&1
+          result=$?
+          cat /tmp/baseline.log
+          test "$result" -eq 1 || exit 1
+          grep -q '4 failed' /tmp/baseline.log || exit 1
+          grep -q '2 passed' /tmp/baseline.log
+      - name: Apply minimal candidate
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          p = Path("packages/sdk/src/client.ts")
+          s = p.read_text()
+          old = "        return body.data || [];"
+          new = '''        if (!Array.isArray(body?.data)) {
+              throw new PollinationsError(
+                  "Invalid account key list response",
+                  "INVALID_RESPONSE",
+                  502,
+              );
+          }
+          return body.data;'''
+          assert s.count(old) == 1
+          p.write_text(s.replace(old, new))
+          PY
+          npx --no-install @biomejs/biome format --write packages/sdk/src/client.ts packages/sdk/src/key-list-envelope.test.ts
+          git diff --check
+      - run: npm test --workspace @pollinations/sdk
+      - run: npm run typecheck --workspace @pollinations/sdk
+      - run: npm run build --workspace @pollinations/sdk
+      - run: npx --no-install @biomejs/biome check packages/sdk/src/client.ts packages/sdk/src/key-list-envelope.test.ts
+      - run: git diff -- packages/sdk/src/client.ts packages/sdk/src/key-list-envelope.test.ts
