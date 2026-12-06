@@ -46,6 +46,6 @@ jobs:
           PY
           npx --no-install @biomejs/biome format --write packages/mcp/src/services/textService.js packages/mcp/test/text-error-envelope.test.js
           git diff --check
-      - run: npm test --workspace pollinations-mcp-core
+      - run: npm test --prefix packages/mcp
       - run: npx --no-install @biomejs/biome check packages/mcp/src/services/textService.js packages/mcp/test/text-error-envelope.test.js
       - run: git diff -- packages/mcp/src/services/textService.js packages/mcp/test/text-error-envelope.test.js
