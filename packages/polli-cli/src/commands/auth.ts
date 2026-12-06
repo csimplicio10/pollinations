@@ -59,9 +59,8 @@ interface DeviceTokenResponse {
 async function pollForToken(
     deviceCode: string,
     interval: number,
-    expiresIn: number,
+    deadline: number,
 ): Promise<DeviceTokenResponse> {
-    const deadline = Date.now() + expiresIn * 1000;
     let pollMs = Math.max(interval, 5) * 1000;
 
     while (Date.now() + pollMs < deadline) {
@@ -211,6 +210,7 @@ export async function loginWithDeviceFlow(
     }
 
     const deviceResp = (await res.json()) as DeviceCodeResponse;
+    const deadline = Date.now() + deviceResp.expires_in * 1000;
 
     const url = deviceResp.verification_uri_complete;
     process.stderr.write(
@@ -228,7 +228,7 @@ export async function loginWithDeviceFlow(
     const tokenResp = await pollForToken(
         deviceResp.device_code,
         deviceResp.interval,
-        deviceResp.expires_in,
+        deadline,
     );
 
     if (!tokenResp.access_token) {
