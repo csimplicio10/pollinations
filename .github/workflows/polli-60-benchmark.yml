@@ -1,0 +1,63 @@
+name: POLLI-60 compare streaming overhead
+"on":
+  push:
+    branches: ["investigate/polli-60-framing-benchmark"]
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TEST_VCR_MODE: replay
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci
+      - name: Add paired benchmark
+        run: |
+          cat > gen.pollinations.ai/test/text/polli-framing-benchmark.test.ts <<'EOF'
+          import { expect, it } from "vitest";
+          import { requireChatStreamUsage } from "../../src/text/chat/usage.js";
+          const encoder = new TextEncoder();
+          const end = 'data: {"usage":{"prompt_tokens":1,"completion_tokens":2,"total_tokens":3}}\n\ndata: [DONE]\n\n';
+          const event = (text: string) => 'data: ' + JSON.stringify({choices:[{delta:{content:text}}]}) + '\n\n';
+          function source(bytes: Uint8Array<ArrayBuffer>, chunk: number) {
+              let offset=0;
+              return new ReadableStream<Uint8Array<ArrayBuffer>>({
+                  pull(controller) {
+                      if (offset===bytes.length) {controller.close();return;}
+                      controller.enqueue(bytes.slice(offset,offset+chunk));
+                      offset=Math.min(bytes.length,offset+chunk);
+                  },
+              });
+          }
+          it("compares passthrough with validated streams under different fragmentation", async () => {
+              for(const size of [65536,262144]) {
+                  for(const shape of ["many-events","single-event"]) {
+                      const input=(shape==="single-event"?event("x".repeat(size)):event("x".repeat(256)).repeat(size/256))+end;
+                      const bytes=encoder.encode(input);
+                      for(const chunk of [64,4096]) {
+                          const times:Record<string,number[]>={raw:[],validated:[]};
+                          for(let rep=0;rep<4;rep++) {
+                              for(const mode of rep%2===0?["raw","validated"]:["validated","raw"]) {
+                                  const started=performance.now();
+                                  const body=source(bytes,chunk);
+                                  const result=await new Response(mode==="validated"?requireChatStreamUsage(body):body).text();
+                                  const elapsed=performance.now()-started;
+                                  expect(result).toBe(input);
+                                  if(rep>0) times[mode].push(elapsed);
+                              }
+                          }
+                          const median=(a:number[])=>[...a].sort((a,b)=>a-b)[1];
+                          console.log("POLLI_PROFILE",JSON.stringify({size,bytes:bytes.length,shape,chunk,reps:3,raw_ms:median(times.raw),validated_ms:median(times.validated),raw_samples:times.raw,validated_samples:times.validated}));
+                      }
+                  }
+              }
+          },60000);
+          EOF
+      - run: npm test --workspace pollinations-gen -- test/text/polli-framing-benchmark.test.ts --testTimeout 60000
