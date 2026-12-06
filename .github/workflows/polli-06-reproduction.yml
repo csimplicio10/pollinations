@@ -18,6 +18,9 @@ jobs:
       - run: npm ci --prefix packages/polli-cli
       - run: npm test --prefix packages/polli-cli
       - run: npm run build --prefix packages/polli-cli
-      - run: npm exec --prefix packages/polli-cli -- tsc --noEmit
+      - run: ./node_modules/.bin/tsc --noEmit -p tsconfig.json
+        working-directory: packages/polli-cli
       - run: npm ci
+        if: always()
       - run: npx --no-install @biomejs/biome check packages/polli-cli/src/commands/auth.ts packages/polli-cli/src/commands/auth.test.ts
+        if: always()
