@@ -19,3 +19,6 @@ jobs:
           node-version: "24"
       - run: npm ci
       - run: npm test --workspace pollinations-gen -- test/image/replicateClient.test.ts
+      - run: npm run typecheck --workspace pollinations-gen
+      - run: npx --no-install @biomejs/biome check --write gen.pollinations.ai/src/image/utils/replicateClient.ts gen.pollinations.ai/test/image/replicateClient.test.ts
+      - run: git diff --exit-code -- gen.pollinations.ai/src/image/utils/replicateClient.ts gen.pollinations.ai/test/image/replicateClient.test.ts
