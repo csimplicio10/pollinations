@@ -1,0 +1,41 @@
+name: POLLI-28 MCP dictionary validation
+"on":
+  push:
+    branches: ["investigate/polli-28-mcp-record-schema"]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci
+      - name: Reproduce dictionary parse failures
+        run: |
+          set +e
+          node --test packages/mcp/test/text-record-schema.test.js > /tmp/baseline.log 2>&1
+          rc=$?
+          cat /tmp/baseline.log
+          test "$rc" -eq 1 || exit 1
+          grep -q 'fail ' /tmp/baseline.log
+      - name: Apply explicit string key schemas
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          p = Path("packages/mcp/src/services/textService.js")
+          s = p.read_text()
+          assert s.count("z.record(z.any())") == 3
+          assert s.count(".record(z.number().int())") == 1
+          p.write_text(s.replace("z.record(z.any())", "z.record(z.string(), z.any())").replace(".record(z.number().int())", ".record(z.string(), z.number().int())"))
+          PY
+          npx --no-install @biomejs/biome format --write packages/mcp/src/services/textService.js packages/mcp/test/text-record-schema.test.js
+          git diff --check
+      - run: npm test --workspace pollinations-mcp-core
+      - run: npx --no-install @biomejs/biome check packages/mcp/src/services/textService.js packages/mcp/test/text-record-schema.test.js
+      - run: git diff -- packages/mcp/src/services/textService.js packages/mcp/test/text-record-schema.test.js
