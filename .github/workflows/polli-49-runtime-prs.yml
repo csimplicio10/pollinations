@@ -1,0 +1,370 @@
+name: POLLI-49 individual runtime PR audit
+"on":
+  push:
+    branches: ["investigate/polli-49-individual-pr-audit"]
+permissions:
+  contents: read
+jobs:
+  pr-21552:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      TEST_VCR_MODE: replay
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - name: Apply only PR 21552
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin d99bef2d6357a7a04cd60647e36e853af76f38b3 d992f208867b27cff0073fed83e977a791d383f5
+          git diff --binary d992f208867b27cff0073fed83e977a791d383f5 d99bef2d6357a7a04cd60647e36e853af76f38b3 | git apply --index
+          git diff --cached --check
+          git diff --cached --stat
+      - run: npm ci
+      - run: npm test --workspace @pollinations/sdk
+      - run: npm run typecheck --workspace @pollinations/sdk
+      - run: npm run build --workspace @pollinations/sdk
+      - run: npm install --prefix packages/sdk --workspaces=false --package-lock-only --ignore-scripts
+      - run: git diff --exit-code
+  pr-21547:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      TEST_VCR_MODE: replay
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - name: Apply only PR 21547
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin 8a59eea330e5bc875907cfe4e2b36da6f05f9209 d992f208867b27cff0073fed83e977a791d383f5
+          git diff --binary d992f208867b27cff0073fed83e977a791d383f5 8a59eea330e5bc875907cfe4e2b36da6f05f9209 | git apply --index
+          git diff --cached --check
+          git diff --cached --stat
+      - run: npm ci
+      - run: npm test --workspace @pollinations/sdk
+      - run: npm run typecheck --workspace @pollinations/sdk
+      - run: npm run build --workspace @pollinations/sdk
+      - run: npm install --prefix packages/sdk --workspaces=false --package-lock-only --ignore-scripts
+      - run: git diff --exit-code
+  pr-21526:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      TEST_VCR_MODE: replay
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - name: Apply only PR 21526
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin 417af7344898368dcc20464e749d9aa0842d3e9b 677d32cb2026bca804ac9d639dca793b7dd057b9
+          git diff --binary 677d32cb2026bca804ac9d639dca793b7dd057b9 417af7344898368dcc20464e749d9aa0842d3e9b | git apply --index
+          git diff --cached --check
+          git diff --cached --stat
+      - run: npm ci
+      - run: npm test --workspace @pollinations/sdk
+      - run: npm run typecheck --workspace @pollinations/sdk
+      - run: npm run build --workspace @pollinations/sdk
+      - run: npm install --prefix packages/sdk --workspaces=false --package-lock-only --ignore-scripts
+      - run: git diff --exit-code
+  pr-21510:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      TEST_VCR_MODE: replay
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - name: Apply only PR 21510
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin 8f339d1614f8437f8113728c7d06438498707be3 677d32cb2026bca804ac9d639dca793b7dd057b9
+          git diff --binary 677d32cb2026bca804ac9d639dca793b7dd057b9 8f339d1614f8437f8113728c7d06438498707be3 | git apply --index
+          git diff --cached --check
+          git diff --cached --stat
+      - run: npm ci
+      - run: npm test --workspace @pollinations/sdk
+      - run: npm run typecheck --workspace @pollinations/sdk
+      - run: npm run build --workspace @pollinations/sdk
+      - run: npm install --prefix packages/sdk --workspaces=false --package-lock-only --ignore-scripts
+      - run: git diff --exit-code
+  pr-21554:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      TEST_VCR_MODE: replay
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - name: Apply only PR 21554
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin df0ecb7af617d6f0667cc611e340750de835930c d992f208867b27cff0073fed83e977a791d383f5
+          git diff --binary d992f208867b27cff0073fed83e977a791d383f5 df0ecb7af617d6f0667cc611e340750de835930c | git apply --index
+          git diff --cached --check
+          git diff --cached --stat
+      - run: npm ci
+      - run: npm ci --prefix packages/polli-cli --workspaces=false
+      - run: npm test --prefix packages/polli-cli --workspaces=false
+      - run: npm run build --prefix packages/polli-cli --workspaces=false
+      - run: cd packages/polli-cli && npx --no-install tsc --noEmit
+      - run: npm install --prefix packages/polli-cli --workspaces=false --package-lock-only --ignore-scripts
+      - run: git diff --exit-code
+  pr-21514:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      TEST_VCR_MODE: replay
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - name: Apply only PR 21514
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin 9380603f2bd7ded0d1024594945568a08a7c28e5 43512f6672ea9d12ccb060816166f10fa5dbae47
+          git diff --binary 43512f6672ea9d12ccb060816166f10fa5dbae47 9380603f2bd7ded0d1024594945568a08a7c28e5 | git apply --index
+          git diff --cached --check
+          git diff --cached --stat
+      - run: npm ci
+      - run: npm ci --prefix packages/polli-cli --workspaces=false
+      - run: npm test --prefix packages/polli-cli --workspaces=false
+      - run: npm run build --prefix packages/polli-cli --workspaces=false
+      - run: cd packages/polli-cli && npx --no-install tsc --noEmit
+      - run: npm install --prefix packages/polli-cli --workspaces=false --package-lock-only --ignore-scripts
+      - run: git diff --exit-code
+  pr-21512:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      TEST_VCR_MODE: replay
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - name: Apply only PR 21512
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin 9c0a17243acc6f15340f3e67b8077b951ac169bc db457c424670bb60a6216ed12acafe25e76dff52
+          git diff --binary db457c424670bb60a6216ed12acafe25e76dff52 9c0a17243acc6f15340f3e67b8077b951ac169bc | git apply --index
+          git diff --cached --check
+          git diff --cached --stat
+      - run: npm ci
+      - run: npm ci --prefix packages/polli-cli --workspaces=false
+      - run: npm test --prefix packages/polli-cli --workspaces=false
+      - run: npm run build --prefix packages/polli-cli --workspaces=false
+      - run: cd packages/polli-cli && npx --no-install tsc --noEmit
+      - run: npm install --prefix packages/polli-cli --workspaces=false --package-lock-only --ignore-scripts
+      - run: git diff --exit-code
+  pr-21506:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      TEST_VCR_MODE: replay
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - name: Apply only PR 21506
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin fb2b99ce0892f6d72673b6d5688659c1a511029d a55901ed42993ec5aa71282d330c6c383b4f9589
+          git diff --binary a55901ed42993ec5aa71282d330c6c383b4f9589 fb2b99ce0892f6d72673b6d5688659c1a511029d | git apply --index
+          git diff --cached --check
+          git diff --cached --stat
+      - run: npm ci
+      - run: npm ci --prefix packages/polli-cli --workspaces=false
+      - run: npm test --prefix packages/polli-cli --workspaces=false
+      - run: npm run build --prefix packages/polli-cli --workspaces=false
+      - run: cd packages/polli-cli && npx --no-install tsc --noEmit
+      - run: npm install --prefix packages/polli-cli --workspaces=false --package-lock-only --ignore-scripts
+      - run: git diff --exit-code
+  pr-21543:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      TEST_VCR_MODE: replay
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - name: Apply only PR 21543
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin 7f883aead675f9d64fdc64c00bf442f894fedb93 2f2560686d88861e956c74103d517a98c6fac997
+          git diff --binary 2f2560686d88861e956c74103d517a98c6fac997 7f883aead675f9d64fdc64c00bf442f894fedb93 | git apply --index
+          git diff --cached --check
+          git diff --cached --stat
+      - run: npm ci
+      - run: npm test --workspace pollinations-gen -- test/image/replicateClient.test.ts --testTimeout 30000
+      - run: npm run typecheck --workspace pollinations-gen
+      - run: git diff --exit-code
+  pr-21540:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      TEST_VCR_MODE: replay
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - name: Apply only PR 21540
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin b370f748525bc4af488978f0fd58423ba7d0ba00 2f2560686d88861e956c74103d517a98c6fac997
+          git diff --binary 2f2560686d88861e956c74103d517a98c6fac997 b370f748525bc4af488978f0fd58423ba7d0ba00 | git apply --index
+          git diff --cached --check
+          git diff --cached --stat
+      - run: npm ci
+      - run: npm test --workspace pollinations-gen -- test/text-cache.test.ts test/text/streamUsageFraming.test.ts test/generation-deduplication.test.ts test/generation-coordinator.test.ts --testTimeout 30000
+      - run: npm run typecheck --workspace pollinations-gen
+      - run: git diff --exit-code
+  pr-21538:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      TEST_VCR_MODE: replay
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - name: Apply only PR 21538
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin f0ce22770ec7edae14a84790e9859b6ebc1bfb04 2f2560686d88861e956c74103d517a98c6fac997
+          git diff --binary 2f2560686d88861e956c74103d517a98c6fac997 f0ce22770ec7edae14a84790e9859b6ebc1bfb04 | git apply --index
+          git diff --cached --check
+          git diff --cached --stat
+      - run: npm ci
+      - run: npm test --workspace pollinations-gen -- test/text/responsesChatAdapter.test.ts test/text/responsesAdaptedChat.test.ts test/text/responses.test.ts test/text/streamUsageFraming.test.ts test/media-responses.test.ts test/text/agents/runtime.test.ts test/text/agents/responses.test.ts --testTimeout 30000
+      - run: npm run typecheck --workspace pollinations-gen
+      - run: git diff --exit-code
+  pr-21529:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      TEST_VCR_MODE: replay
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - name: Apply only PR 21529
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin 057da207097062a16454019e85ae88bf75315665 bbe581c5db3a43d0a40e9d840cf9708a2cda6898
+          git diff --binary bbe581c5db3a43d0a40e9d840cf9708a2cda6898 057da207097062a16454019e85ae88bf75315665 | git apply --index
+          git diff --cached --check
+          git diff --cached --stat
+      - run: npm ci
+      - run: npm test --workspace pollinations-gen -- test/text/responsesChatAdapter.test.ts test/text/responsesAdaptedChat.test.ts test/text/responses.test.ts test/text/streamUsageFraming.test.ts test/media-responses.test.ts test/text/agents/runtime.test.ts test/text/agents/responses.test.ts --testTimeout 30000
+      - run: npm run typecheck --workspace pollinations-gen
+      - run: git diff --exit-code
+  pr-21549:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      TEST_VCR_MODE: replay
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - name: Apply only PR 21549
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin 4bb07bfcc116d87c58e51cb5e9b614d9e2c46091 d992f208867b27cff0073fed83e977a791d383f5
+          git diff --binary d992f208867b27cff0073fed83e977a791d383f5 4bb07bfcc116d87c58e51cb5e9b614d9e2c46091 | git apply --index
+          git diff --cached --check
+          git diff --cached --stat
+      - run: npm ci
+      - run: npm test --prefix packages/mcp
+      - run: git diff --exit-code
+  pr-21536:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      TEST_VCR_MODE: replay
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - name: Apply only PR 21536
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin ff3fb6d483985f10980ee7023922997507d0bb1f 2f2560686d88861e956c74103d517a98c6fac997
+          git diff --binary 2f2560686d88861e956c74103d517a98c6fac997 ff3fb6d483985f10980ee7023922997507d0bb1f | git apply --index
+          git diff --cached --check
+          git diff --cached --stat
+      - run: npm ci
+      - run: npm test --prefix packages/mcp
+      - run: git diff --exit-code
+  pr-21504:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      TEST_VCR_MODE: replay
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - name: Apply only PR 21504
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin 7c8d477b29bdcb15dcb02f009cde002e809607bf a55901ed42993ec5aa71282d330c6c383b4f9589
+          git diff --binary a55901ed42993ec5aa71282d330c6c383b4f9589 7c8d477b29bdcb15dcb02f009cde002e809607bf | git apply --index
+          git diff --cached --check
+          git diff --cached --stat
+      - run: npm ci
+      - run: npm test --workspace pollinations-enter -- test/session-token.test.ts test/staging-session-refusal.unit.test.ts
+      - run: npm run typecheck --workspace pollinations-enter
+      - run: git diff --exit-code
