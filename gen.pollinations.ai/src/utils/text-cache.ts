@@ -48,6 +48,9 @@ function isStreamingErrorResponse(
         return false;
     }
 
+    const text = new TextDecoder().decode(body);
+    // Preserve the existing fail-closed guard even for error events with no data.
+    if (/(?:^|[\r\n])event:\s*error(?:[\r\n]|$)/m.test(text)) return true;
     let failed = false;
     const parser = createParser({
         onEvent(message) {
@@ -66,7 +69,7 @@ function isStreamingErrorResponse(
             }
         },
     });
-    parser.feed(`${new TextDecoder().decode(body)}\n\n`);
+    parser.feed(`${text}\n\n`);
     parser.reset({ consume: true });
     return failed;
 }
