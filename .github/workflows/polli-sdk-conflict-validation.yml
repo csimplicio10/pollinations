@@ -1,0 +1,24 @@
+name: SDK conflict reconciliation
+"on":
+  push:
+    branches: ["investigate/sdk-device-deadline-alpha45"]
+permissions:
+  contents: read
+jobs:
+  sdk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci
+      - run: npm test --workspace @pollinations/sdk
+      - run: npm run typecheck --workspace @pollinations/sdk
+      - run: npm run build --workspace @pollinations/sdk
+      - run: npx --no-install @biomejs/biome check packages/sdk/src/client.ts packages/sdk/src/client.test.ts
+      - run: npm install --prefix packages/sdk --workspaces=false --package-lock-only
+      - run: git diff --exit-code -- packages/sdk
