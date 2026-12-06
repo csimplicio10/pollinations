@@ -1,0 +1,46 @@
+name: POLLI-48 outbound deployment contract audit
+"on":
+  push:
+    branches: ["investigate/polli-48-outbound-regression"]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TEST_VCR_MODE: replay
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - name: Verify static deployment contracts without deploying
+        run: |
+          python - <<'PY'
+          import json, pathlib, tomllib
+          root = pathlib.Path("gen.pollinations.ai")
+          staging = json.loads((root/"wrangler.outbound-staging.jsonc").read_text())
+          production = json.loads((root/"wrangler.outbound-production.jsonc").read_text())
+          assert staging["name"] != production["name"]
+          assert {k:v for k,v in staging.items() if k != "name"} == {k:v for k,v in production.items() if k != "name"}
+          assert (root/production["main"]).is_file()
+          assert not production["workers_dev"] and not production["preview_urls"]
+          scripts = json.loads((root/"package.json").read_text())["scripts"]
+          cfg = tomllib.loads((root/"wrangler.toml").read_text())
+          for stage, outbound in [("staging",staging),("production",production)]:
+              namespace = next(n for n in cfg["env"][stage]["dispatch_namespaces"] if n["binding"] == "CODE_AGENTS")
+              assert namespace["outbound"]["service"] == outbound["name"]
+              assert namespace["outbound"]["parameters"] == ["CODE_AGENT_CONTEXT"]
+              script = scripts[f"deploy:{stage}"].split(" && ")
+              assert script.index(f"wrangler deploy --config wrangler.outbound-{stage}.jsonc") < script.index(f"wrangler deploy --env {stage}")
+          workflow = pathlib.Path(".github/workflows/deploy-cloudflare-production.yml").read_text()
+          assert "'enter.pollinations.ai/src/services/code-agent-outbound.ts'" in workflow
+          assert "needs: [deploy-enter, deploy-gen]" in workflow
+          print("Static outbound deployment contract passed; no deploy invoked")
+          PY
+      - run: npm ci
+      - run: npm test --workspace pollinations-gen -- test/code-agent.test.ts
+      - run: npm test --workspace pollinations-enter -- test/code-agent-outbound.test.ts
