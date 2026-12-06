@@ -820,17 +820,21 @@ describe("text cache", () => {
             })
             .get("/sse/:protocol", textCache, (c) => {
                 originHits += 1;
-                const body =
-                    c.req.param("protocol") === "responses"
-                        ? 'event: error\ndata: {"type":"error"}\n\n'
-                        : 'data: {"error":{"code":"usage_missing"}}\n\n';
+                const bodies: Record<string, string> = {
+                    responses: 'event: error\ndata: {"type":"error"}\n\n',
+                    chat: 'data: {"error":{"code":"usage_missing"}}\n\n',
+                    multiline: 'data: {\ndata: "error":{"code":"usage_missing"}\ndata: }\n\n',
+                    cr: 'data: {"error":{"code":"usage_missing"}}\r\r',
+                    multilineChoice: 'data: {\ndata: "choices":[{"finish_reason":"error"}]\ndata: }\n\n',
+                };
+                const body = bodies[c.req.param("protocol")];
                 return new Response(body, {
                     headers: { "Content-Type": "text/event-stream" },
                 });
             });
         const env = createTextCacheEnv();
 
-        for (const protocol of ["chat", "responses"]) {
+        for (const protocol of ["chat", "responses", "multiline", "cr", "multilineChoice"]) {
             const first = await dispatch(
                 app,
                 `/sse/${protocol}`,
@@ -848,7 +852,7 @@ describe("text cache", () => {
             expect(first.response.headers.get("X-Cache")).toBe("MISS");
             expect(second.response.headers.get("X-Cache")).toBe("MISS");
         }
-        expect(originHits).toBe(4);
+        expect(originHits).toBe(10);
     });
 
     it("caches chat streams without output like any other answer", async () => {
