@@ -1,0 +1,207 @@
+name: POLLI-52-60 synthetic stress and fault injection
+"on":
+  push:
+    branches: ["investigate/polli-52-60-stress-audit"]
+permissions:
+  contents: read
+jobs:
+  ledger:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TEST_VCR_MODE: replay
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci
+      - name: Concurrent settlement and cancelled holds
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          p=Path("gen.pollinations.ai/test/wallet-holds.test.ts")
+          s=p.read_text()
+          a='describe("wallet hold ledger", () => {'
+          assert s.count(a)==1
+          p.write_text(s.replace(a,a+'''
+              it("settles a hold only once under concurrent duplicate completion", async () => {
+                  const { userId } = await account({ tier: 1, pack: 2 });
+                  const reserved = hold(userId, "pack", 1.5);
+                  expect(await reserveWalletHold(db, reserved)).toBe(true);
+                  const results = await Promise.all(Array.from({length: 32}, () =>
+                      settleWalletHold(db, userId, reserved.id, 0.4)
+                  ));
+                  expect(results.filter(Boolean)).toHaveLength(1);
+                  expect(await getUserBalance(db, userId)).toMatchObject({
+                      tierBalance: 1, packBalance: 1.6,
+                  });
+                  expect(await heldTotal(userId)).toBe(0);
+              });
+              it("does not charge a released hold on late duplicate completion", async () => {
+                  const { userId } = await account({ tier: 1, pack: 2 });
+                  const reserved = hold(userId, "pack", 1.5);
+                  expect(await reserveWalletHold(db, reserved)).toBe(true);
+                  await Promise.all(Array.from({length: 16}, () =>
+                      releaseWalletHold(db, userId, reserved.id)
+                  ));
+                  const results = await Promise.all(Array.from({length: 32}, () =>
+                      settleWalletHold(db, userId, reserved.id, 0.4)
+                  ));
+                  expect(results.every(result => result === undefined)).toBe(true);
+                  expect(await getUserBalance(db, userId)).toMatchObject({
+                      tierBalance: 1, packBalance: 2,
+                  });
+                  expect(await heldTotal(userId)).toBe(0);
+              });
+          '''))
+          PY
+      - run: npm test --workspace pollinations-gen -- test/wallet-holds.test.ts test/billing-deduction.test.ts test/byop-markup.test.ts test/pollen-precision.test.ts --testTimeout 30000
+  fallback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TEST_VCR_MODE: replay
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci
+      - name: Inject consecutive provider failures
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          p=Path("gen.pollinations.ai/test/fallback.test.ts")
+          s=p.read_text()
+          a='describe("withModelFallback", () => {'
+          assert s.count(a)==1
+          p.write_text(s.replace(a,a+'''
+              it.each([[429, 503, 408], [503, 429, 502], [401, 404, 500]])(
+                  "serves the fourth candidate after consecutive retryable statuses %j",
+                  async (...statuses) => {
+                      const candidates = Array.from({length: 4}, (_, i) => ({id: String(i)}));
+                      const attempts: FallbackAttempt[] = [];
+                      const calls: string[] = [];
+                      const result = await withModelFallback(candidates, async (candidate) => {
+                          calls.push(candidate.id);
+                          const index = Number(candidate.id);
+                          if (index < 3) {
+                              const status = statuses[index];
+                              throw Object.assign(new Error("synthetic provider error"), {status, upstreamStatus: status});
+                          }
+                          return "served";
+                      }, attempts);
+                      expect(result).toMatchObject({result: "served", index: 3});
+                      expect(calls).toEqual(["0","1","2","3"]);
+                  }
+              );
+          '''))
+          PY
+      - run: npm test --workspace pollinations-gen -- test/fallback.test.ts test/static-provider-fallbacks.test.ts test/text/genericOpenAIClient.test.ts --testTimeout 30000
+  framing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TEST_VCR_MODE: replay
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci
+      - name: Seeded randomized fragmentation, long outputs, cancellation, token validation
+        run: |
+          cat > gen.pollinations.ai/test/text/polli-stream-stress.test.ts <<'EOF'
+          import { describe, expect, it, vi } from "vitest";
+          import { requireChatStreamUsage } from "../../src/text/chat/usage.js";
+          import { requireResponsesStreamUsage } from "../../src/text/responses/stream.js";
+
+          const encoder = new TextEncoder();
+          const delta = 'data: {"choices":[{"delta":{"content":"ação 🌼 中文"}}]}\n\n';
+          const usage = 'data: {"usage":{"prompt_tokens":1,"completion_tokens":2,"total_tokens":3}}\n\n';
+          const end = usage + 'data: [DONE]\n\n';
+          const rd = 'event: response.output_text.delta\ndata: {"type":"response.output_text.delta","delta":"ação 🌼 中文"}\n\n';
+          const re = 'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed","model":"test","usage":{"input_tokens":1,"output_tokens":2,"total_tokens":3}}}\n\n';
+
+          function fragmented(input: string, seed: number, max = 29) {
+              const bytes = encoder.encode(input);
+              let offset = 0;
+              let x = seed >>> 0;
+              return new ReadableStream<Uint8Array<ArrayBuffer>>({
+                  pull(controller) {
+                      if (offset === bytes.length) { controller.close(); return; }
+                      x = (Math.imul(x, 1664525) + 1013904223) >>> 0;
+                      const next = Math.min(bytes.length, offset + 1 + x % max);
+                      controller.enqueue(bytes.slice(offset, next));
+                      offset = next;
+                  },
+              });
+          }
+
+          describe.each([
+              ["chat", requireChatStreamUsage, delta, end],
+              ["responses", requireResponsesStreamUsage, rd, re],
+          ] as const)("%s stress", (_name, validate, prefix, terminal) => {
+              it.each([1, 17, 24680, 65537])("preserves fragmented output seed %i", async (seed) => {
+                  for (const newline of ["\n", "\r\n", "\r"]) {
+                      const input = (prefix.repeat(64) + terminal).replaceAll("\n", newline);
+                      expect(await new Response(validate(fragmented(input, seed))).text()).toBe(input);
+                  }
+              });
+              it.each([1, 17, 24680, 65537])("rejects truncated terminal seed %i", async (seed) => {
+                  const output = await new Response(validate(fragmented(prefix + terminal.slice(0, -20), seed))).text();
+                  expect(output.startsWith(prefix)).toBe(true);
+                  expect(output).toContain('"code":"usage_missing"');
+                  expect(output).not.toContain("[DONE]");
+              });
+              it("measures a long response with exact byte preservation", async () => {
+                  const input = prefix.repeat(4096) + terminal;
+                  const started = performance.now();
+                  const result = await new Response(validate(fragmented(input, 24680, 4096))).text();
+                  const elapsed = performance.now() - started;
+                  expect(result).toBe(input);
+                  console.log("POLLI_BENCH", _name, JSON.stringify({bytes:encoder.encode(input).length, elapsed_ms:elapsed, seed:24680, events:4096}));
+              });
+              it("propagates cancellation and releases the input reader", async () => {
+                  const cancel = vi.fn();
+                  const body = new ReadableStream<Uint8Array<ArrayBuffer>>({
+                      start(controller) { controller.enqueue(encoder.encode(prefix)); },
+                      cancel,
+                  });
+                  const reader = validate(body).getReader();
+                  expect((await reader.read()).done).toBe(false);
+                  await reader.cancel("synthetic disconnect");
+                  reader.releaseLock();
+                  expect(cancel).toHaveBeenCalledOnce();
+                  expect(body.locked).toBe(false);
+              });
+          });
+          it.each([-1, 1.5, "2", null])("rejects invalid token count %j", async (count) => {
+              const invalid = 'data: ' + JSON.stringify({usage:{prompt_tokens:1,completion_tokens:count,total_tokens:3}}) + '\n\ndata: [DONE]\n\n';
+              const result = await new Response(requireChatStreamUsage(fragmented(delta+invalid,24680))).text();
+              expect(result).toContain('"code":"usage_missing"');
+              expect(result).not.toContain("[DONE]");
+          });
+          EOF
+      - run: npm test --workspace pollinations-gen -- test/text/polli-stream-stress.test.ts test/text/streamUsageFraming.test.ts test/text/responsesChatAdapter.test.ts --testTimeout 30000
+  recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TEST_VCR_MODE: replay
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci
+      - run: npm test --workspace pollinations-gen -- test/generation-coordinator.test.ts test/generation-deduplication.test.ts test/async-jobs.test.ts test/media-stream-coordination.test.ts --testTimeout 30000
