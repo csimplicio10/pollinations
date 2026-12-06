@@ -1,0 +1,60 @@
+name: POLLI-12 release registry lookup reproduction
+"on":
+  push:
+    branches: ["investigate/polli-12-npm-registry-check"]
+permissions:
+  contents: read
+jobs:
+  lookup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - name: Test real npm lookup behavior against a local fixture registry
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {createServer} from 'node:http';
+          import {spawn} from 'node:child_process';
+          import fs from 'node:fs';
+          import os from 'node:os';
+          import path from 'node:path';
+          const dir=fs.mkdtempSync(path.join(os.tmpdir(),'registry-fixture-'));
+          let mode='found';
+          const server=createServer((req,res)=>{
+            res.setHeader('content-type','application/json');
+            if(mode==='found'||mode==='missing-version'){
+              res.end(JSON.stringify({name:'fixture-sdk','dist-tags':{latest:'1.0.0'},versions:{'1.0.0':{name:'fixture-sdk',version:'1.0.0'}}}));
+            } else {
+              res.statusCode=mode==='missing-package'?404:mode==='unauthorized'?401:503;
+              res.end(JSON.stringify({error:mode}));
+            }
+          });
+          await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+          const registry='http://127.0.0.1:'+server.address().port+'/';
+          const workflow=fs.readFileSync('.github/workflows/release-publish-npm-packages.yml','utf8');
+          const step=workflow.match(/- name: Check if version already published\n        id: check\n        working-directory: packages\/sdk\n        run: \|\n([\s\S]*?)(?=\n      - name: Publish to NPM)/);
+          assert(step,'release lookup step not found');
+          fs.writeFileSync(path.join(dir,'package.json'),JSON.stringify({name:'fixture-sdk',version:'1.0.0'}));
+          const script=step[1].split('\n').map(line=>line.slice(10)).join('\n');
+          const failures=[];
+          try {
+            for(const [scenario,version,expected] of [['found','1.0.0','skip=true'],['missing-version','2.0.0','skip=false'],['missing-package','1.0.0','skip=false'],['unauthorized','1.0.0','failure'],['unavailable','1.0.0','failure']]){
+              mode=scenario;
+              fs.writeFileSync(path.join(dir,'package.json'),JSON.stringify({name:'fixture-sdk',version}));
+              const output=path.join(dir,'output');fs.writeFileSync(output,'');
+              const code=await new Promise((resolve,reject)=>{
+                const child=spawn('bash',['-e','-c',script],{cwd:dir,env:{...process.env,GITHUB_OUTPUT:output,npm_config_registry:registry,npm_config_fetch_retries:'0',npm_config_cache:path.join(dir,scenario)},stdio:'inherit'});
+                child.on('error',reject);child.on('close',resolve);
+              });
+              const observed=code===0?fs.readFileSync(output,'utf8').trim():'failure';
+              console.log(scenario, 'expected='+expected,'observed='+observed);
+              if(observed!==expected)failures.push(scenario);
+            }
+            assert.deepEqual(failures,[]);
+          } finally { await new Promise(resolve=>server.close(resolve));fs.rmSync(dir,{recursive:true,force:true}); }
+          JS
