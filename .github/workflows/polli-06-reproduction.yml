@@ -1,29 +1,23 @@
-name: POLLI-06 isolated reproduction
+name: POLLI-06 full candidate validation
 "on":
   push:
     branches: ["investigate/polli-06-device-polling"]
 permissions:
   contents: read
 jobs:
-  reproduction:
+  validation:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - label: baseline
-            ref: 908c7981a104b937c237f4ee843e36ddc04105e5
-          - label: candidate
-            ref: 34153671fa9eb63fd669bb537645d166903bf7fa
-    name: reproduction (${{ matrix.label }})
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ matrix.ref }}
           persist-credentials: false
       - uses: actions/setup-node@v5
         with:
           node-version: "24"
       - run: npm ci --prefix packages/polli-cli
-      - run: npm test --prefix packages/polli-cli -- src/commands/auth.test.ts
+      - run: npm test --prefix packages/polli-cli
+      - run: npm run build --prefix packages/polli-cli
+      - run: npm exec --prefix packages/polli-cli -- tsc --noEmit
+      - run: npm ci
+      - run: npx --no-install @biomejs/biome check packages/polli-cli/src/commands/auth.ts packages/polli-cli/src/commands/auth.test.ts
