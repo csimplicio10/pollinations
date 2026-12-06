@@ -2498,10 +2498,11 @@ describe("device login cancellation", () => {
         const result = auth.poll();
         result.catch(() => {});
         await vi.advanceTimersByTimeAsync(5000);
-        expect((fetchMock.mock.calls[1][1] as RequestInit).signal).toBe(
-            controller.signal,
-        );
+        const requestSignal = (fetchMock.mock.calls[1][1] as RequestInit)
+            .signal;
+        expect(requestSignal?.aborted).toBe(false);
         controller.abort();
+        expect(requestSignal?.aborted).toBe(true);
         finishToken(Response.json({ access_token: "sk_device" }));
         await expect(result).rejects.toMatchObject({ code: "CANCELLED" });
     });
@@ -2578,7 +2579,9 @@ describe("device polling deadline", () => {
     it("does not poll when the code expires during the first interval", async () => {
         vi.useFakeTimers();
         fetchMock.mockResolvedValueOnce(deviceCode(2));
-        fetchMock.mockResolvedValueOnce(Response.json({ access_token: "sk_late" }));
+        fetchMock.mockResolvedValueOnce(
+            Response.json({ access_token: "sk_late" }),
+        );
         const auth = await Pollinations.authorizeDevice();
         const result = auth.poll();
         result.catch(() => {});
@@ -2591,9 +2594,13 @@ describe("device polling deadline", () => {
         vi.useFakeTimers();
         const controller = new AbortController();
         fetchMock.mockResolvedValueOnce(deviceCode());
-        const auth = await Pollinations.authorizeDevice({ signal: controller.signal });
+        const auth = await Pollinations.authorizeDevice({
+            signal: controller.signal,
+        });
         let failure: unknown;
-        const result = auth.poll().catch((error) => { failure = error; });
+        const result = auth.poll().catch((error) => {
+            failure = error;
+        });
         await vi.advanceTimersByTimeAsync(1000);
         controller.abort();
         await vi.advanceTimersByTimeAsync(0);
@@ -2606,15 +2613,23 @@ describe("device polling deadline", () => {
         vi.useFakeTimers();
         fetchMock.mockResolvedValueOnce(deviceCode(8));
         let requestSignal: AbortSignal | null | undefined;
-        fetchMock.mockImplementationOnce((_url: string, init: RequestInit) => {
-            requestSignal = init.signal;
-            return new Promise<Response>((_resolve, reject) => {
-                requestSignal?.addEventListener("abort", () => reject(requestSignal?.reason), { once: true });
-            });
-        });
+        fetchMock.mockImplementationOnce(
+            (_url: string, init: RequestInit) => {
+                requestSignal = init.signal;
+                return new Promise<Response>((_resolve, reject) => {
+                    requestSignal?.addEventListener(
+                        "abort",
+                        () => reject(requestSignal?.reason),
+                        { once: true },
+                    );
+                });
+            },
+        );
         const auth = await Pollinations.authorizeDevice();
         let failure: unknown;
-        const result = auth.poll().catch((error) => { failure = error; });
+        const result = auth.poll().catch((error) => {
+            failure = error;
+        });
         await vi.advanceTimersByTimeAsync(5000);
         expect(fetchMock).toHaveBeenCalledTimes(2);
         await vi.advanceTimersByTimeAsync(3000);
