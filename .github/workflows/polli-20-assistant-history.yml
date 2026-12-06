@@ -16,4 +16,7 @@ jobs:
         with:
           node-version: "24"
       - run: npm ci
-      - run: node --test packages/mcp/test/textService.test.js
+      - run: npm test --workspace pollinations-mcp-core
+      - run: npm test --workspace pollinations-mcp-worker
+      - run: npx --no-install @biomejs/biome check --write packages/mcp/src/services/textService.js packages/mcp/test/textService.test.js
+      - run: git diff --exit-code -- packages/mcp
