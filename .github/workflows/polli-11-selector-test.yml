@@ -1,0 +1,48 @@
+name: POLLI-11 build selector reproduction
+"on":
+  push:
+    branches: ["investigate/polli-11-root-build-inputs"]
+permissions:
+  contents: read
+jobs:
+  selectors:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - name: Exercise actual CI build selectors
+        run: |
+          python - <<'PY'
+          import pathlib, tempfile, subprocess, os, unittest, re
+          workflow = pathlib.Path('.github/workflows/ci-pull-request-checks.yml').read_text()
+          selectors = dict(re.findall(r'id: (enter-frontend|website-files)\n        run: \|\n(.*?)(?=\n      -|\n  #|\n  [a-z])', workflow, re.S))
+          assert set(selectors) == {'enter-frontend', 'website-files'}
+          class Selection(unittest.TestCase):
+              def test_inputs(self):
+                  for name, script in selectors.items():
+                      for filename, expected in [('package.json', True), ('package-lock.json', True), ('packages/sdk/src/client.ts', True), ('packages/ui/src/index.ts', True), ('README.md', False), ('packages/polli-cli/src/lib/stream.ts', False), ('pollinations.ai/package.json', name == 'website-files'), ('enter.pollinations.ai/package.json', name == 'enter-frontend')]:
+                          with self.subTest(selector=name, filename=filename):
+                              with tempfile.TemporaryDirectory() as folder:
+                                  def git(*args):
+                                      subprocess.run(['git', *args], cwd=folder, check=True, capture_output=True)
+                                  git('init', '-q')
+                                  git('config', 'user.name', 'CI fixture')
+                                  git('config', 'user.email', 'fixture@example.invalid')
+                                  git('commit', '--allow-empty', '-qm', 'base')
+                                  file = pathlib.Path(folder, filename)
+                                  file.parent.mkdir(parents=True, exist_ok=True)
+                                  file.write_text('fixture')
+                                  git('add', '--', filename)
+                                  git('commit', '-qm', 'change')
+                                  output = pathlib.Path(folder, '.git', 'output')
+                                  output.write_text('')
+                                  # Only the shell body of the selected step.
+                                  body = '\n'.join(line[10:] for line in script.splitlines() if line.startswith('          '))
+                                  subprocess.run(['bash', '-e', '-c', body], cwd=folder, env={**os.environ, 'GITHUB_OUTPUT': str(output)}, check=True)
+                                  self.assertEqual('any_changed=true' in output.read_text(), expected)
+          unittest.main(verbosity=2)
+          PY
