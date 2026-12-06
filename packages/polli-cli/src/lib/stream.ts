@@ -64,7 +64,18 @@ export async function* sseEvents(
     try {
         while (true) {
             const { done, value } = await reader.read();
-            if (done) throw new Error("Stream interrupted before [DONE]");
+            if (done) {
+                // Retain compatibility with a terminal marker followed by a
+                // line ending and EOF, but never dispatch unfinished JSON.
+                if (
+                    buffer === "" &&
+                    dataLines.length === 1 &&
+                    dataLines[0].trim() === "[DONE]"
+                ) {
+                    return;
+                }
+                throw new Error("Stream interrupted before [DONE]");
+            }
 
             let text = decoder.decode(value, { stream: true });
             if (!text) continue;
