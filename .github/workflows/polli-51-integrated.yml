@@ -1,0 +1,262 @@
+name: POLLI-51 all nineteen original PRs on one tree
+"on":
+  push:
+    branches: ["investigate/polli-51-all-nineteen"]
+permissions:
+  contents: read
+jobs:
+  integrated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      TEST_VCR_MODE: replay
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - name: Combine four SDK fixes
+        run: |
+          set -euo pipefail
+          base=677d32cb2026bca804ac9d639dca793b7dd057b9
+          a=8f339d1614f8437f8113728c7d06438498707be3
+          b=417af7344898368dcc20464e749d9aa0842d3e9b
+          c=8a59eea330e5bc875907cfe4e2b36da6f05f9209
+          bc=d992f208867b27cff0073fed83e977a791d383f5
+          d=d99bef2d6357a7a04cd60647e36e853af76f38b3
+          git fetch --no-tags --depth=1 origin "$base" "$a" "$b" "$c" "$bc" "$d"
+          git diff --exit-code "$a" "$b" -- packages/sdk/package.json packages/sdk/package-lock.json
+          git diff --exit-code "$a" "$c" -- packages/sdk/package.json packages/sdk/package-lock.json
+          git diff --exit-code "$a" "$d" -- packages/sdk/package.json packages/sdk/package-lock.json
+          git diff --binary "$base" "$a" -- packages/sdk | git apply --index
+          git diff --binary "$base" "$b" -- packages/sdk/src | git apply --index
+          git diff --binary "$bc" "$c" -- packages/sdk/src | git apply --index
+          git diff --binary "$bc" "$d" -- packages/sdk/src | git apply --index
+          python - <<'PY'
+          from pathlib import Path
+          import subprocess
+          p = Path("packages/sdk/CHANGELOG.md")
+          s = p.read_text()
+          marker = "## [5.1.0-alpha.44]"
+          assert s.count(marker) == 1
+          for sha, prefix in [("417af7344898368dcc20464e749d9aa0842d3e9b", "- Device authorization"), ("8a59eea330e5bc875907cfe4e2b36da6f05f9209", "- Reject malformed account"), ("d99bef2d6357a7a04cd60647e36e853af76f38b3", "- Return the typed invalid-response")]:
+              other = subprocess.check_output(["git","show",f"{sha}:packages/sdk/CHANGELOG.md"], text=True)
+              entry = other.split("### Fixed\n\n",1)[1].split(marker,1)[0]
+              assert entry.startswith(prefix)
+              s = s.replace(marker, entry+marker,1)
+          p.write_text(s)
+          PY
+          git add packages/sdk/CHANGELOG.md
+          git diff --cached --check
+          git diff --cached --stat
+      - name: Combine four CLI fixes
+        run: |
+          set -euo pipefail
+          a=fb2b99ce0892f6d72673b6d5688659c1a511029d
+          b=9c0a17243acc6f15340f3e67b8077b951ac169bc
+          c=9380603f2bd7ded0d1024594945568a08a7c28e5
+          ba=a55901ed42993ec5aa71282d330c6c383b4f9589
+          bb=db457c424670bb60a6216ed12acafe25e76dff52
+          bc=43512f6672ea9d12ccb060816166f10fa5dbae47
+          d=df0ecb7af617d6f0667cc611e340750de835930c
+          bd=d992f208867b27cff0073fed83e977a791d383f5
+          git fetch --no-tags --depth=1 origin "$a" "$b" "$c" "$d" "$ba" "$bb" "$bc" "$bd"
+          git diff --exit-code "$a" "$b" -- packages/polli-cli/package.json packages/polli-cli/package-lock.json
+          git diff --exit-code "$a" "$c" -- packages/polli-cli/package.json packages/polli-cli/package-lock.json
+          git diff --exit-code "$a" "$d" -- packages/polli-cli/package.json packages/polli-cli/package-lock.json
+          git diff --binary "$ba" "$a" -- packages/polli-cli | git apply --index
+          git diff --binary "$bb" "$b" -- packages/polli-cli/src | git apply --index
+          git diff --binary "$bc" "$c" -- packages/polli-cli/src | git apply --index
+          git diff --binary "$bd" "$d" -- packages/polli-cli/src | git apply --index
+          git diff --cached --check
+          git diff --cached --stat
+      - name: Apply remaining eleven pinned patches
+        run: |
+          set -euo pipefail
+          echo "Applying PR 21543"
+          git fetch --no-tags --depth=1 origin 2f2560686d88861e956c74103d517a98c6fac997 7f883aead675f9d64fdc64c00bf442f894fedb93
+          git diff --binary 2f2560686d88861e956c74103d517a98c6fac997 7f883aead675f9d64fdc64c00bf442f894fedb93 | git apply --index
+          echo "Applying PR 21540"
+          git fetch --no-tags --depth=1 origin 2f2560686d88861e956c74103d517a98c6fac997 b370f748525bc4af488978f0fd58423ba7d0ba00
+          git diff --binary 2f2560686d88861e956c74103d517a98c6fac997 b370f748525bc4af488978f0fd58423ba7d0ba00 | git apply --index
+          echo "Applying PR 21529"
+          git fetch --no-tags --depth=1 origin bbe581c5db3a43d0a40e9d840cf9708a2cda6898 057da207097062a16454019e85ae88bf75315665
+          git diff --binary bbe581c5db3a43d0a40e9d840cf9708a2cda6898 057da207097062a16454019e85ae88bf75315665 | git apply --index
+          echo "Applying PR 21538"
+          git fetch --no-tags --depth=1 origin 2f2560686d88861e956c74103d517a98c6fac997 f0ce22770ec7edae14a84790e9859b6ebc1bfb04
+          git diff --binary 2f2560686d88861e956c74103d517a98c6fac997 f0ce22770ec7edae14a84790e9859b6ebc1bfb04 | git apply --index
+          echo "Applying PR 21536"
+          git fetch --no-tags --depth=1 origin 2f2560686d88861e956c74103d517a98c6fac997 ff3fb6d483985f10980ee7023922997507d0bb1f
+          git diff --binary 2f2560686d88861e956c74103d517a98c6fac997 ff3fb6d483985f10980ee7023922997507d0bb1f | git apply --index
+          echo "Applying PR 21549"
+          git fetch --no-tags --depth=1 origin d992f208867b27cff0073fed83e977a791d383f5 4bb07bfcc116d87c58e51cb5e9b614d9e2c46091
+          git diff --binary d992f208867b27cff0073fed83e977a791d383f5 4bb07bfcc116d87c58e51cb5e9b614d9e2c46091 | git apply --index
+          echo "Applying PR 21521"
+          git fetch --no-tags --depth=1 origin 43512f6672ea9d12ccb060816166f10fa5dbae47 59823bd7f45f06530c53e45dc6ff7b0c821ae979
+          git diff --binary 43512f6672ea9d12ccb060816166f10fa5dbae47 59823bd7f45f06530c53e45dc6ff7b0c821ae979 | git apply --index
+          echo "Applying PR 21531"
+          git fetch --no-tags --depth=1 origin 13f5ad592742b3deaf32791a1c5b1893c4368035 e3e724307191d414c3d79eadb67529b5792eed5e
+          git diff --binary 13f5ad592742b3deaf32791a1c5b1893c4368035 e3e724307191d414c3d79eadb67529b5792eed5e | git apply --index
+          echo "Applying PR 21533"
+          git fetch --no-tags --depth=1 origin 13f5ad592742b3deaf32791a1c5b1893c4368035 70777f6da0459e68fbc4a26b7a044dcf9a21779e
+          git diff --binary 13f5ad592742b3deaf32791a1c5b1893c4368035 70777f6da0459e68fbc4a26b7a044dcf9a21779e | git apply --index
+          echo "Applying PR 21504"
+          git fetch --no-tags --depth=1 origin a55901ed42993ec5aa71282d330c6c383b4f9589 7c8d477b29bdcb15dcb02f009cde002e809607bf
+          git diff --binary a55901ed42993ec5aa71282d330c6c383b4f9589 7c8d477b29bdcb15dcb02f009cde002e809607bf | git apply --index
+          echo "Applying PR 21432"
+          git fetch --no-tags --depth=1 origin 715eee4e6bcf8e77ab483f5caf6d2a2a8b81e51b 64e8abef140cad89306cb3cd571369fdd6cc9143
+          git diff --binary 715eee4e6bcf8e77ab483f5caf6d2a2a8b81e51b 64e8abef140cad89306cb3cd571369fdd6cc9143 | git apply --index
+          git diff --cached --check
+          git diff --cached --stat
+      - run: npm ci
+      - run: npm test --workspace @pollinations/sdk
+      - run: npm run typecheck --workspace @pollinations/sdk
+      - run: npm run build --workspace @pollinations/sdk
+      - run: npm ci --prefix packages/polli-cli --workspaces=false
+      - run: npm test --prefix packages/polli-cli --workspaces=false
+      - run: npm run build --prefix packages/polli-cli --workspaces=false
+      - run: cd packages/polli-cli && npx --no-install tsc --noEmit
+      - run: npm test --prefix packages/mcp
+      - run: npm test --workspace pollinations-gen -- test/image/replicateClient.test.ts test/text-cache.test.ts test/text/streamUsageFraming.test.ts test/text/responsesChatAdapter.test.ts test/text/responsesAdaptedChat.test.ts test/text/responses.test.ts test/media-responses.test.ts test/text/agents/runtime.test.ts test/text/agents/responses.test.ts test/docs.test.ts test/api-examples.test.ts test/link-headers.test.ts test/oauth-protected-resource.test.ts test/openapi-json.test.ts --testTimeout 30000
+      - run: npm run typecheck --workspace pollinations-gen
+      - run: npm test --workspace pollinations-enter -- test/session-token.test.ts test/staging-session-refusal.unit.test.ts
+      - run: npm run typecheck --workspace pollinations-enter
+      - name: Test real npm lookup behavior against a local fixture registry
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {createServer} from 'node:http';
+          import {spawn} from 'node:child_process';
+          import fs from 'node:fs';
+          import os from 'node:os';
+          import path from 'node:path';
+          const dir=fs.mkdtempSync(path.join(os.tmpdir(),'registry-fixture-'));
+          let mode='found';
+          const server=createServer((req,res)=>{
+            res.setHeader('content-type','application/json');
+            if(mode==='found'||mode==='missing-version'){
+              res.end(JSON.stringify({name:'fixture-sdk','dist-tags':{latest:'1.0.0'},versions:{'1.0.0':{name:'fixture-sdk',version:'1.0.0'}}}));
+            } else {
+              res.statusCode=mode==='missing-package'?404:mode==='unauthorized'?401:503;
+              res.end(JSON.stringify({error:mode}));
+            }
+          });
+          await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+          const registry='http://127.0.0.1:'+server.address().port+'/';
+          const workflow=fs.readFileSync('.github/workflows/release-publish-npm-packages.yml','utf8');
+          const step=workflow.match(/- name: Check if version already published\n        id: check\n        working-directory: packages\/sdk\n        run: \|\n([\s\S]*?)(?=\n      - name: Publish to NPM)/);
+          assert(step,'release lookup step not found');
+          fs.writeFileSync(path.join(dir,'package.json'),JSON.stringify({name:'fixture-sdk',version:'1.0.0'}));
+          const script=step[1].split('\n').map(line=>line.slice(10)).join('\n');
+          const failures=[];
+          try {
+            for(const [scenario,version,expected] of [['found','1.0.0','skip=true'],['missing-version','2.0.0','skip=false'],['missing-package','1.0.0','skip=false'],['unauthorized','1.0.0','failure'],['unavailable','1.0.0','failure']]){
+              mode=scenario;
+              fs.writeFileSync(path.join(dir,'package.json'),JSON.stringify({name:'fixture-sdk',version}));
+              const output=path.join(dir,'output');fs.writeFileSync(output,'');
+              const code=await new Promise((resolve,reject)=>{
+                const child=spawn('bash',['-e','-c',script],{cwd:dir,env:{...process.env,GITHUB_OUTPUT:output,npm_config_registry:registry,npm_config_fetch_retries:'0',npm_config_cache:path.join(dir,scenario)},stdio:'inherit'});
+                child.on('error',reject);child.on('close',resolve);
+              });
+              const observed=code===0?fs.readFileSync(output,'utf8').trim():'failure';
+              console.log(scenario, 'expected='+expected,'observed='+observed);
+              if(observed!==expected)failures.push(scenario);
+            }
+            assert.deepEqual(failures,[]);
+          } finally { await new Promise(resolve=>server.close(resolve));fs.rmSync(dir,{recursive:true,force:true}); }
+          JS
+      - name: Exercise actual CI build selectors
+        run: |
+          python - <<'PY'
+          import pathlib, tempfile, subprocess, os, unittest, re
+          workflow = pathlib.Path('.github/workflows/ci-pull-request-checks.yml').read_text()
+          selectors = dict(re.findall(r'id: (enter-frontend|website-files)\n        run: \|\n(.*?)(?=\n      -|\n  #|\n  [a-z])', workflow, re.S))
+          assert set(selectors) == {'enter-frontend', 'website-files'}
+          class Selection(unittest.TestCase):
+              def test_inputs(self):
+                  for name, script in selectors.items():
+                      for filename, expected in [('package.json', True), ('package-lock.json', True), ('packages/sdk/src/client.ts', True), ('packages/ui/src/index.ts', True), ('README.md', False), ('packages/polli-cli/src/lib/stream.ts', False), ('pollinations.ai/package.json', name == 'website-files'), ('enter.pollinations.ai/package.json', name == 'enter-frontend')]:
+                          with self.subTest(selector=name, filename=filename):
+                              with tempfile.TemporaryDirectory() as folder:
+                                  def git(*args):
+                                      subprocess.run(['git', *args], cwd=folder, check=True, capture_output=True)
+                                  git('init', '-q')
+                                  git('config', 'user.name', 'CI fixture')
+                                  git('config', 'user.email', 'fixture@example.invalid')
+                                  git('commit', '--allow-empty', '-qm', 'base')
+                                  file = pathlib.Path(folder, filename)
+                                  file.parent.mkdir(parents=True, exist_ok=True)
+                                  file.write_text('fixture')
+                                  git('add', '--', filename)
+                                  git('commit', '-qm', 'change')
+                                  output = pathlib.Path(folder, '.git', 'output')
+                                  output.write_text('')
+                                  # Only the shell body of the selected step.
+                                  body = '\n'.join(line[10:] for line in script.splitlines() if line.startswith('          '))
+                                  subprocess.run(['bash', '-e', '-c', body], cwd=folder, env={**os.environ, 'GITHUB_OUTPUT': str(output)}, check=True)
+                                  self.assertEqual('any_changed=true' in output.read_text(), expected)
+          unittest.main(verbosity=2)
+          PY
+      - name: Verify actual PR workflow selection and gate
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import fs from 'node:fs';
+          import os from 'node:os';
+          import path from 'node:path';
+          import { execFileSync } from 'node:child_process';
+          import { parse } from 'yaml';
+          const workflow = parse(fs.readFileSync('.github/workflows/ci-pull-request-checks.yml', 'utf8'));
+          const job = workflow.jobs['infra-watch'];
+          assert(workflow.jobs.gate.needs.includes('infra-watch'));
+          const selection = job.steps.find(s => s.id === 'changes').run;
+          const test = job.steps.find(s => s.name === 'Test Infra Watch');
+          assert.equal(test.if, "steps.changes.outputs.changed == 'true'");
+          assert.equal(test.run, 'npm test --prefix operations/monitoring/infra-watch');
+          const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'infra-watch-gate-'));
+          const git = (...args) => execFileSync('git', args, { cwd: dir, stdio: 'pipe' });
+          try {
+            git('init', '-q');
+            git('config', 'user.email', 'fixture@example.invalid');
+            git('config', 'user.name', 'CI fixture');
+            git('commit', '--allow-empty', '-qm', 'base');
+            for (const [file, expected] of [
+              ['operations/monitoring/infra-watch/src/rules.js', true],
+              ['shared/gpu-registry.ts', true],
+              ['enter.pollinations.ai/drizzle/9999_fixture.sql', true],
+              ['.github/workflows/ci-pull-request-checks.yml', true],
+              ['package-lock.json', true],
+              ['package.json', true],
+              ['README.md', false],
+              ['packages/polli-cli/src/lib/stream.ts', false]
+            ]) {
+              const target = path.join(dir, file);
+              fs.mkdirSync(path.dirname(target), {recursive:true});
+              fs.writeFileSync(target, 'fixture');
+              git('add', '--', file);
+              git('commit', '-qm', 'change');
+              const output = path.join(dir, '.git', 'output');
+              fs.writeFileSync(output, '');
+              execFileSync('bash', ['-e', '-c', selection], {cwd:dir, env:{...process.env, GITHUB_OUTPUT:output}});
+              assert.equal(fs.readFileSync(output, 'utf8').trim(), expected ? 'changed=true' : '', file);
+              console.log('PASS selection:', file, expected);
+            }
+            git('rm', '--', 'operations/monitoring/infra-watch/src/rules.js');
+            git('commit', '-qm', 'delete monitored file');
+            const output = path.join(dir,'.git','output');
+            fs.writeFileSync(output,'');
+            execFileSync('bash',['-e','-c',selection],{cwd:dir,env:{...process.env,GITHUB_OUTPUT:output}});
+            assert.equal(fs.readFileSync(output,'utf8').trim(),'changed=true');
+            console.log('PASS selection: deleted monitored file');
+          } finally {
+            fs.rmSync(dir,{recursive:true,force:true});
+          }
+          console.log('PASS: gate membership and 9 path selection scenarios');
+          JS
+      - run: npm ci --prefix operations/monitoring/infra-watch
+      - run: npm test --prefix operations/monitoring/infra-watch
+      - run: npm install --prefix packages/sdk --workspaces=false --package-lock-only --ignore-scripts
+      - run: npm install --prefix packages/polli-cli --workspaces=false --package-lock-only --ignore-scripts
+      - run: git diff --exit-code
