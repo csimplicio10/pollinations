@@ -1,4 +1,4 @@
-name: POLLI-27 SDK key list envelope
+name: POLLI-27 final clean SDK branch
 "on":
   push:
     branches: ["investigate/polli-27-sdk-key-list-envelope"]
@@ -7,46 +7,21 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
         with:
+          ref: 8a59eea330e5bc875907cfe4e2b36da6f05f9209
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@v5
         with:
           node-version: "24"
+      - run: git diff --check d992f208867b27cff0073fed83e977a791d383f5 HEAD
       - run: npm ci
-      - name: Reproduce against unchanged source
-        run: |
-          set +e
-          npm test --workspace @pollinations/sdk -- src/key-list-envelope.test.ts > /tmp/baseline.log 2>&1
-          result=$?
-          cat /tmp/baseline.log
-          test "$result" -eq 1 || exit 1
-          grep -q '4 failed' /tmp/baseline.log || exit 1
-          grep -q '2 passed' /tmp/baseline.log
-      - name: Apply minimal candidate
-        run: |
-          python - <<'PY'
-          from pathlib import Path
-          p = Path("packages/sdk/src/client.ts")
-          s = p.read_text()
-          old = "        return body.data || [];"
-          new = '''        if (!Array.isArray(body?.data)) {
-              throw new PollinationsError(
-                  "Invalid account key list response",
-                  "INVALID_RESPONSE",
-                  502,
-              );
-          }
-          return body.data;'''
-          assert s.count(old) == 1
-          p.write_text(s.replace(old, new))
-          PY
-          npx --no-install @biomejs/biome format --write packages/sdk/src/client.ts packages/sdk/src/key-list-envelope.test.ts
-          git diff --check
       - run: npm test --workspace @pollinations/sdk
       - run: npm run typecheck --workspace @pollinations/sdk
       - run: npm run build --workspace @pollinations/sdk
       - run: npx --no-install @biomejs/biome check packages/sdk/src/client.ts packages/sdk/src/key-list-envelope.test.ts
-      - run: git diff -- packages/sdk/src/client.ts packages/sdk/src/key-list-envelope.test.ts
+      - run: npm install --prefix packages/sdk --workspaces=false --package-lock-only --ignore-scripts
+      - run: git diff --exit-code -- packages/sdk
