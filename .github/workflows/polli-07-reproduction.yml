@@ -1,0 +1,19 @@
+name: POLLI-07 isolated reproduction
+"on":
+  push:
+    branches: ["investigate/polli-07-sdk-stream-cleanup"]
+permissions:
+  contents: read
+jobs:
+  reproduction:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci
+      - run: npm test --workspace @pollinations/sdk -- src/react/chat-transport.test.tsx
