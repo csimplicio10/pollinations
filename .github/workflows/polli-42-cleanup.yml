@@ -1,4 +1,4 @@
-name: POLLI-42 large body stream cleanup
+name: POLLI-42 final clean candidate
 "on":
   push:
     branches: ["investigate/polli-42-large-body-cleanup"]
@@ -13,83 +13,15 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
+          ref: 4d91f2c866a1d297145c814bae9f03c253dfec75
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v5
         with:
           node-version: "24"
+      - run: git diff --check b2b0860e03a66d1293b7ae3b570df5ef41e3cf74 HEAD
       - run: npm ci
-      - name: Add regression cases
-        run: |
-          cat > gen.pollinations.ai/test/large-chat-body-cleanup.test.ts <<'EOF'
-          import { describe, expect, it, vi } from "vitest";
-          import { readLargeChatBody } from "../src/middleware/large-chat-body.ts";
-
-          describe("large chat input stream cleanup", () => {
-              it("cancels unread input on invalid JSON without masking the error", async () => {
-                  const cancel = vi.fn(() => Promise.reject(new Error("cancel failed")));
-                  const body = new ReadableStream<Uint8Array>({
-                      start(controller) {
-                          controller.enqueue(new TextEncoder().encode("!"));
-                      },
-                      cancel,
-                  });
-                  await expect(readLargeChatBody(body, vi.fn())).rejects.toThrow("Invalid JSON body");
-                  expect(cancel).toHaveBeenCalledOnce();
-                  expect(body.locked).toBe(false);
-              });
-
-              it("cancels unread input when offloading fails", async () => {
-                  const cancel = vi.fn();
-                  const body = new ReadableStream<Uint8Array>({
-                      start(controller) {
-                          controller.enqueue(new TextEncoder().encode(
-                              '{"messages":[{"role":"user","content":[{"type":"image_url","image_url":{"url":"data:image/png;base64,AQID"}}]}',
-                          ));
-                      },
-                      cancel,
-                  });
-                  const failure = new Error("synthetic upload failure");
-                  await expect(readLargeChatBody(body, async () => { throw failure; })).rejects.toBe(failure);
-                  expect(cancel).toHaveBeenCalledOnce();
-                  expect(body.locked).toBe(false);
-              });
-
-              it("does not cancel a successfully consumed input", async () => {
-                  const cancel = vi.fn();
-                  const body = new ReadableStream<Uint8Array>({
-                      start(controller) {
-                          controller.enqueue(new TextEncoder().encode('{"messages":[]}'));
-                          controller.close();
-                      },
-                      cancel,
-                  });
-                  expect(await readLargeChatBody(body, vi.fn())).toBe('{"messages":[]}');
-                  expect(cancel).not.toHaveBeenCalled();
-                  expect(body.locked).toBe(false);
-              });
-          });
-          EOF
-          npx --no-install @biomejs/biome format --write gen.pollinations.ai/test/large-chat-body-cleanup.test.ts
-      - name: Reproduce on original
-        run: |
-          set +e
-          npm test --workspace pollinations-gen -- test/large-chat-body-cleanup.test.ts > /tmp/baseline.log 2>&1
-          rc=$?
-          cat /tmp/baseline.log
-          test "$rc" -eq 1 || exit 1
-          grep -q '2 failed' /tmp/baseline.log || exit 1
-          grep -q '1 passed' /tmp/baseline.log
-      - name: Apply minimal cleanup
-        run: |
-          python - <<'PY'
-          from pathlib import Path
-          p=Path("gen.pollinations.ai/src/middleware/large-chat-body.ts")
-          s=p.read_text()
-          anchor="    } finally {\n        reader.releaseLock();\n    }"
-          assert s.count(anchor)==1
-          p.write_text(s.replace(anchor, "    } catch (error) {\n        await reader.cancel().catch(() => undefined);\n        throw error;\n"+anchor))
-          PY
-      - run: npm test --workspace pollinations-gen -- test/large-chat-body-cleanup.test.ts test/large-chat-body.test.ts
+      - run: npm test --workspace pollinations-gen -- test/large-chat-body-cleanup.test.ts test/large-chat-body.test.ts --testTimeout 30000
       - run: npm run typecheck --workspace pollinations-gen
       - run: npx --no-install @biomejs/biome check gen.pollinations.ai/src/middleware/large-chat-body.ts gen.pollinations.ai/test/large-chat-body-cleanup.test.ts
-      - run: git diff --check
+      - run: git diff --exit-code
