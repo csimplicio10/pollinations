@@ -1,0 +1,19 @@
+name: POLLI-20 MCP schema compatibility
+"on":
+  push:
+    branches: ["investigate/polli-20-mcp-zod-record"]
+permissions:
+  contents: read
+jobs:
+  mcp:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci
+      - run: node --test packages/mcp/test/textService.test.js
