@@ -202,3 +202,71 @@ test("generateText forwards legacy function-call history after schema parsing", 
     await generateText(params, { http: { authInfo: { token: "sk_test" } } });
     assert.deepEqual(sent.messages, messages);
 });
+
+const functionParameters = {
+    type: "object",
+    properties: { city: { type: "string" } },
+    required: ["city"],
+    additionalProperties: false,
+};
+
+for (const [name, fields] of [
+    [
+        "tool parameters",
+        {
+            tools: [
+                {
+                    type: "function",
+                    function: { name: "weather", parameters: functionParameters },
+                },
+            ],
+        },
+    ],
+    [
+        "legacy function parameters",
+        { functions: [{ name: "weather", parameters: functionParameters }] },
+    ],
+    [
+        "structured output schema",
+        {
+            response_format: {
+                type: "json_schema",
+                json_schema: { name: "weather", schema: functionParameters },
+            },
+        },
+    ],
+    ["logit bias", { logit_bias: { "123": -2, "456": 3 } }],
+]) {
+    test(`generateText parses and forwards ${name}`, async (t) => {
+        const original = globalThis.fetch;
+        t.after(() => {
+            globalThis.fetch = original;
+        });
+        let sent;
+        globalThis.fetch = async (input, init) => {
+            if (String(input).endsWith("/text/models"))
+                return Response.json([{ name: "test-model" }]);
+            sent = JSON.parse(init.body);
+            return Response.json({ choices: [{ message: { content: "OK" } }] });
+        };
+        const [, , shape, generateText] = textTools.find(
+            ([name]) => name === "generateText",
+        );
+        const params = z.object(shape).parse({
+            model: "test-model",
+            messages: [{ role: "user", content: "Weather?" }],
+            ...fields,
+        });
+        await generateText(params, { http: { authInfo: { token: "sk_test" } } });
+        for (const [key, value] of Object.entries(fields))
+            assert.deepEqual(sent[key], value);
+    });
+}
+
+test("generateText exports its complete tool input schema as JSON Schema", () => {
+    const shape = textTools.find(([name]) => name === "generateText")[2];
+    const schema = z.toJSONSchema(z.object(shape), { io: "input" });
+    assert.ok(schema.properties.tools);
+    assert.ok(schema.properties.response_format);
+    assert.ok(schema.properties.logit_bias);
+});
