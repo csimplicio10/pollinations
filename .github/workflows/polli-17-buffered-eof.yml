@@ -18,4 +18,7 @@ jobs:
         with:
           node-version: "24"
       - run: npm ci
-      - run: npm test --workspace pollinations-gen -- test/text/responsesChatAdapter.test.ts
+      - run: npm test --workspace pollinations-gen -- test/text/responsesChatAdapter.test.ts test/text/responsesAdaptedChat.test.ts test/text/responses.test.ts test/text/streamUsageFraming.test.ts test/media-responses.test.ts test/text/agents/runtime.test.ts test/text/agents/responses.test.ts
+      - run: npm run typecheck --workspace pollinations-gen
+      - run: npx --no-install @biomejs/biome check --write gen.pollinations.ai/src/text/responses/client.ts gen.pollinations.ai/test/text/responsesChatAdapter.test.ts
+      - run: git diff --exit-code -- gen.pollinations.ai/src/text/responses/client.ts gen.pollinations.ai/test/text/responsesChatAdapter.test.ts
