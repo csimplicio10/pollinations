@@ -1,0 +1,19 @@
+name: POLLI-08 isolated reproduction
+"on":
+  push:
+    branches: ["investigate/polli-08-empty-keys-json"]
+permissions:
+  contents: read
+jobs:
+  reproduction:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci --prefix packages/polli-cli
+      - run: npm test --prefix packages/polli-cli -- src/commands/keys.test.ts
