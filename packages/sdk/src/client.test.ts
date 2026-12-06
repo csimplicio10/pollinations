@@ -2613,18 +2613,16 @@ describe("device polling deadline", () => {
         vi.useFakeTimers();
         fetchMock.mockResolvedValueOnce(deviceCode(8));
         let requestSignal: AbortSignal | null | undefined;
-        fetchMock.mockImplementationOnce(
-            (_url: string, init: RequestInit) => {
-                requestSignal = init.signal;
-                return new Promise<Response>((_resolve, reject) => {
-                    requestSignal?.addEventListener(
-                        "abort",
-                        () => reject(requestSignal?.reason),
-                        { once: true },
-                    );
-                });
-            },
-        );
+        fetchMock.mockImplementationOnce((_url: string, init: RequestInit) => {
+            requestSignal = init.signal;
+            return new Promise<Response>((_resolve, reject) => {
+                requestSignal?.addEventListener(
+                    "abort",
+                    () => reject(requestSignal?.reason),
+                    { once: true },
+                );
+            });
+        });
         const auth = await Pollinations.authorizeDevice();
         let failure: unknown;
         const result = auth.poll().catch((error) => {
@@ -2636,5 +2634,60 @@ describe("device polling deadline", () => {
         expect(requestSignal?.aborted).toBe(true);
         expect(failure).toMatchObject({ code: "EXPIRED_TOKEN" });
         await result;
+    });
+
+    it("does not poll after slow_down extends the interval past expiry", async () => {
+        vi.useFakeTimers();
+        fetchMock
+            .mockResolvedValueOnce(deviceCode(12))
+            .mockResolvedValueOnce(
+                Response.json({ error: "slow_down" }, { status: 400 }),
+            );
+        const auth = await Pollinations.authorizeDevice();
+        const result = auth.poll();
+        result.catch(() => {});
+        await vi.advanceTimersByTimeAsync(12000);
+        await expect(result).rejects.toMatchObject({ code: "EXPIRED_TOKEN" });
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it("keeps the expiry signal active while reading the token body", async () => {
+        vi.useFakeTimers();
+        fetchMock.mockResolvedValueOnce(deviceCode(8));
+        let requestSignal: AbortSignal | null | undefined;
+        fetchMock.mockImplementationOnce((_url: string, init: RequestInit) => {
+            requestSignal = init.signal;
+            return Promise.resolve(
+                new Response(
+                    new ReadableStream({
+                        start(controller) {
+                            requestSignal?.addEventListener(
+                                "abort",
+                                () => controller.error(requestSignal?.reason),
+                                { once: true },
+                            );
+                        },
+                    }),
+                ),
+            );
+        });
+        const auth = await Pollinations.authorizeDevice();
+        const result = auth.poll();
+        result.catch(() => {});
+        await vi.advanceTimersByTimeAsync(8000);
+        expect(requestSignal?.aborted).toBe(true);
+        await expect(result).rejects.toMatchObject({ code: "EXPIRED_TOKEN" });
+    });
+
+    it("rejects a pre-cancelled poll without sending a token request", async () => {
+        vi.useFakeTimers();
+        const controller = new AbortController();
+        fetchMock.mockResolvedValueOnce(deviceCode());
+        const auth = await Pollinations.authorizeDevice({
+            signal: controller.signal,
+        });
+        controller.abort();
+        await expect(auth.poll()).rejects.toMatchObject({ code: "CANCELLED" });
+        expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 });
