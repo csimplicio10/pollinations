@@ -1,0 +1,91 @@
+name: POLLI-40-47 focused regression audit
+"on":
+  push:
+    branches: ["investigate/polli-40-47-regression-audit"]
+permissions:
+  contents: read
+jobs:
+  billing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      TEST_VCR_MODE: replay
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci
+      - run: npm test --workspace pollinations-gen -- test/billing-deduction.test.ts test/wallet-holds.test.ts test/byop-markup.test.ts test/pollen-precision.test.ts
+  fallback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      TEST_VCR_MODE: replay
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci
+      - run: npm test --workspace pollinations-gen -- test/fallback.test.ts test/static-provider-fallbacks.test.ts test/text/genericOpenAIClient.test.ts
+  stream-tools:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      TEST_VCR_MODE: replay
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci
+      - run: npm test --workspace pollinations-gen -- test/text/messages-tool-choice.test.ts test/text/agents/runtime.test.ts test/text/streamUsageFraming.test.ts test/text/responsesChatAdapter.test.ts
+  coordination:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      TEST_VCR_MODE: replay
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci
+      - run: npm test --workspace pollinations-gen -- test/generation-deduplication.test.ts test/generation-coordinator.test.ts test/async-jobs.test.ts test/media-stream-coordination.test.ts
+  validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      TEST_VCR_MODE: replay
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci
+      - run: npm test --workspace pollinations-gen -- test/text/requestSchema.test.ts test/large-chat-body.test.ts test/rate-limit-edge.test.ts test/boolean-param.test.ts
+  deadlines:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      TEST_VCR_MODE: replay
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci
+      - run: npm test --workspace pollinations-gen -- test/image/replicateClient.test.ts
