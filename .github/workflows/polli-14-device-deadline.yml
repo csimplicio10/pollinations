@@ -16,4 +16,8 @@ jobs:
         with:
           node-version: "24"
       - run: npm ci
-      - run: npm test --workspace @pollinations/sdk -- src/client.test.ts -t "device"
+      - run: npm test --workspace @pollinations/sdk
+      - run: npm run typecheck --workspace @pollinations/sdk
+      - run: npm run build --workspace @pollinations/sdk
+      - run: npx --no-install @biomejs/biome check --write packages/sdk/src/client.ts packages/sdk/src/client.test.ts
+      - run: git diff --exit-code -- packages/sdk/src/client.ts packages/sdk/src/client.test.ts
