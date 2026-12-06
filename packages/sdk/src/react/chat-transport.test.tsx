@@ -401,7 +401,6 @@ describe("responses chat transport", () => {
         expect(chunks.some((chunk) => chunk.type === "finish")).toBe(false);
     });
 
-
     it.each(["complete", "failed", "truncated", "malformed"] as const)(
         "releases the underlying response reader after a %s stream",
         async (kind) => {
@@ -430,7 +429,9 @@ describe("responses chat transport", () => {
         vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
             body = new ReadableStream<Uint8Array>({
                 start(controller) {
-                    controller.enqueue(new TextEncoder().encode(sse([delta])));
+                    controller.enqueue(
+                        new TextEncoder().encode(sse([delta])),
+                    );
                     init?.signal?.addEventListener("abort", () => {
                         controller.error(new DOMException("Aborted", "AbortError"));
                     });
