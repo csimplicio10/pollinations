@@ -2564,3 +2564,62 @@ describe("buffered chat completion errors", () => {
         ).rejects.toMatchObject({ code: "STREAM_ERROR", status: 502 });
     });
 });
+
+describe("device polling deadline", () => {
+    const deviceCode = (expires_in = 60) =>
+        Response.json({
+            device_code: "dev",
+            user_code: "ABCD",
+            verification_uri_complete: "https://example.test/device",
+            expires_in,
+            interval: 5,
+        });
+
+    it("does not poll when the code expires during the first interval", async () => {
+        vi.useFakeTimers();
+        fetchMock.mockResolvedValueOnce(deviceCode(2));
+        fetchMock.mockResolvedValueOnce(Response.json({ access_token: "sk_late" }));
+        const auth = await Pollinations.authorizeDevice();
+        const result = auth.poll();
+        result.catch(() => {});
+        await vi.advanceTimersByTimeAsync(5000);
+        await expect(result).rejects.toMatchObject({ code: "EXPIRED_TOKEN" });
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("cancels immediately while waiting for the first poll", async () => {
+        vi.useFakeTimers();
+        const controller = new AbortController();
+        fetchMock.mockResolvedValueOnce(deviceCode());
+        const auth = await Pollinations.authorizeDevice({ signal: controller.signal });
+        let failure: unknown;
+        const result = auth.poll().catch((error) => { failure = error; });
+        await vi.advanceTimersByTimeAsync(1000);
+        controller.abort();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(failure).toMatchObject({ code: "CANCELLED", status: 499 });
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        await result;
+    });
+
+    it("aborts a stalled token request when the device code expires", async () => {
+        vi.useFakeTimers();
+        fetchMock.mockResolvedValueOnce(deviceCode(8));
+        let requestSignal: AbortSignal | null | undefined;
+        fetchMock.mockImplementationOnce((_url: string, init: RequestInit) => {
+            requestSignal = init.signal;
+            return new Promise<Response>((_resolve, reject) => {
+                requestSignal?.addEventListener("abort", () => reject(requestSignal?.reason), { once: true });
+            });
+        });
+        const auth = await Pollinations.authorizeDevice();
+        let failure: unknown;
+        const result = auth.poll().catch((error) => { failure = error; });
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(requestSignal?.aborted).toBe(true);
+        expect(failure).toMatchObject({ code: "EXPIRED_TOKEN" });
+        await result;
+    });
+});
