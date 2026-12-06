@@ -1,0 +1,19 @@
+name: POLLI-06 isolated reproduction
+"on":
+  push:
+    branches: ["investigate/polli-06-device-polling"]
+permissions:
+  contents: read
+jobs:
+  reproduction:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci
+      - run: npm exec --workspace @pollinations/cli -- vitest run src/commands/auth.test.ts
