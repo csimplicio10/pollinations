@@ -1,0 +1,21 @@
+name: POLLI-19 text cache SSE framing
+"on":
+  push:
+    branches: ["investigate/polli-19-cache-sse-framing"]
+permissions:
+  contents: read
+jobs:
+  cache:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TEST_VCR_MODE: replay
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci
+      - run: npm test --workspace pollinations-gen -- test/text-cache.test.ts
