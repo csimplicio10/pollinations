@@ -166,8 +166,9 @@ describe("runReplicatePrediction", () => {
         vi.useFakeTimers();
         const cancelUrl =
             "https://api.replicate.com/v1/predictions/pred_deadline/cancel";
-        const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(
-            async (_url, init) => {
+        const fetchSpy = vi
+            .spyOn(globalThis, "fetch")
+            .mockImplementation(async (_url, init) => {
                 if (init?.method === "GET") {
                     return Response.json({
                         id: "pred_deadline",
@@ -179,8 +180,7 @@ describe("runReplicatePrediction", () => {
                     id: "pred_deadline",
                     status: "processing",
                 });
-            },
-        );
+            });
         const result = runReplicatePrediction({
             model: MODEL,
             input: {},
@@ -194,8 +194,9 @@ describe("runReplicatePrediction", () => {
         expect(await settled).toMatchObject({
             error: { name: "ReplicateError", status: 504 },
         });
-        expect(fetchSpy.mock.calls.some(([, init]) => init?.method === "GET"))
-            .toBe(false);
+        expect(
+            fetchSpy.mock.calls.some(([, init]) => init?.method === "GET"),
+        ).toBe(false);
         expect(fetchSpy.mock.calls.at(-1)?.[0]).toBe(cancelUrl);
     });
 
