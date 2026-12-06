@@ -18,4 +18,7 @@ jobs:
         with:
           node-version: "24"
       - run: npm ci
-      - run: npm test --workspace pollinations-gen -- test/text-cache.test.ts
+      - run: npm test --workspace pollinations-gen -- test/text-cache.test.ts test/safety.test.ts test/usage-headers.test.ts test/text/streamUsageFraming.test.ts
+      - run: npm run typecheck --workspace pollinations-gen
+      - run: npx --no-install @biomejs/biome check --write gen.pollinations.ai/src/utils/text-cache.ts gen.pollinations.ai/test/text-cache.test.ts
+      - run: git diff --exit-code -- gen.pollinations.ai/src/utils/text-cache.ts gen.pollinations.ai/test/text-cache.test.ts
