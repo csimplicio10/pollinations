@@ -1,4 +1,4 @@
-name: POLLI-31 timestamp sidecar preflight
+name: POLLI-31 final clean CLI candidate
 "on":
   push:
     branches: ["investigate/polli-31-audio-sidecar-preflight"]
@@ -11,68 +11,18 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
+          ref: df0ecb7af617d6f0667cc611e340750de835930c
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@v5
         with:
           node-version: "24"
+      - run: git diff --check d992f208867b27cff0073fed83e977a791d383f5 HEAD
       - run: npm ci
       - run: npm ci --prefix packages/polli-cli --workspaces=false
-      - name: Add regression
-        run: |
-          python - <<'PY'
-          from pathlib import Path
-          p = Path("packages/polli-cli/src/commands/gen/audio.test.ts")
-          s = p.read_text().replace("import { mkdtempSync,", "import { mkdirSync, mkdtempSync,")
-          anchor = 'describe("gen audio output", () => {'
-          assert s.count(anchor)==1
-          s = s.replace(anchor, anchor+'''
-              it("rejects a directory at the timestamps sidecar before fetching", async () => {
-                  const folder = mkdtempSync(join(tmpdir(), "polli-audio-test-"));
-                  try {
-                      process.chdir(folder);
-                      mkdirSync("speech.mp3.json");
-                      setKeyOverride("sk_test");
-                      const fetchMock = vi.fn(async () => Response.json({
-                          audio_base64: "AQID",
-                          alignment: null,
-                          normalized_alignment: null,
-                      }));
-                      vi.stubGlobal("fetch", fetchMock);
-                      vi.spyOn(process.stderr, "write").mockImplementation(() => true);
-                      await expect(createAudioCommand().parseAsync(
-                          ["hi", "--timestamps"], { from: "user" },
-                      )).rejects.toThrow(ExitSignal);
-                      expect(fetchMock).not.toHaveBeenCalled();
-                  } finally {
-                      process.chdir(originalCwd);
-                      rmSync(folder, { recursive: true });
-                  }
-              });
-          ''')
-          p.write_text(s)
-          PY
-          npx --no-install @biomejs/biome format --write packages/polli-cli/src/commands/gen/audio.test.ts
-      - name: Reproduce on original
-        run: |
-          set +e
-          npm test --prefix packages/polli-cli --workspaces=false -- src/commands/gen/audio.test.ts > /tmp/baseline.log 2>&1
-          rc=$?
-          cat /tmp/baseline.log
-          test "$rc" -eq 1 || exit 1
-          grep -q '1 failed' /tmp/baseline.log || exit 1
-          grep -q 'to not be called' /tmp/baseline.log
-      - name: Validate minimal candidate
-        run: |
-          python - <<'PY'
-          from pathlib import Path
-          p=Path("packages/polli-cli/src/commands/gen/audio.ts")
-          s=p.read_text()
-          old="            prepareOutputPath(output);"
-          assert s.count(old)==1
-          p.write_text(s.replace(old, old+'\n            if (opts.timestamps) prepareOutputPath(`${output}.json`);'))
-          PY
-          npm test --prefix packages/polli-cli --workspaces=false
-          npm run build --prefix packages/polli-cli --workspaces=false
-          cd packages/polli-cli && npx --no-install tsc --noEmit
+      - run: npm test --prefix packages/polli-cli --workspaces=false
+      - run: npm run build --prefix packages/polli-cli --workspaces=false
+      - run: cd packages/polli-cli && npx --no-install tsc --noEmit
       - run: npx --no-install @biomejs/biome check packages/polli-cli/src/commands/gen/audio.ts packages/polli-cli/src/commands/gen/audio.test.ts
-      - run: git diff --check && git diff --stat
+      - run: npm install --prefix packages/polli-cli --workspaces=false --package-lock-only --ignore-scripts
+      - run: git diff --exit-code -- packages/polli-cli
