@@ -16,7 +16,7 @@ describe("account key list response envelope", () => {
         },
     );
 
-    it.each([[], [{ id: "key_example", name: "Example" }]])(
+    it.each([[[]], [[{ id: "key_example", name: "Example" }]]])(
         "preserves a successful key list: %j",
         async (data) => {
             vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ data })));
