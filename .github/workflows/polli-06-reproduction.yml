@@ -8,12 +8,22 @@ jobs:
   reproduction:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: baseline
+            ref: 908c7981a104b937c237f4ee843e36ddc04105e5
+          - label: candidate
+            ref: 34153671fa9eb63fd669bb537645d166903bf7fa
+    name: reproduction (${{ matrix.label }})
     steps:
       - uses: actions/checkout@v5
         with:
+          ref: ${{ matrix.ref }}
           persist-credentials: false
       - uses: actions/setup-node@v5
         with:
           node-version: "24"
-      - run: npm ci
-      - run: npm exec --workspace @pollinations/cli -- vitest run src/commands/auth.test.ts
+      - run: npm ci --prefix packages/polli-cli
+      - run: npm test --prefix packages/polli-cli -- src/commands/auth.test.ts
