@@ -1885,7 +1885,7 @@ export class Pollinations {
             while (true) {
                 if (options.signal?.aborted) throw cancelled();
                 const remaining = expiresAt.getTime() - Date.now();
-                if (remaining <= 0) throw expired();
+                if (!(remaining > 0)) throw expired();
                 await sleep(Math.min(pollMs, remaining), options.signal).catch(
                     () => {
                         throw cancelled();
@@ -1893,7 +1893,7 @@ export class Pollinations {
                 );
                 if (options.signal?.aborted) throw cancelled();
                 const requestTime = expiresAt.getTime() - Date.now();
-                if (requestTime <= 0) throw expired();
+                if (!(requestTime > 0)) throw expired();
 
                 const { tokenRes, body } = await fetchWithTimeout(
                     `${AUTH_BASE_URL}/api/oauth/token`,
