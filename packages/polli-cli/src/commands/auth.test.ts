@@ -483,5 +483,4 @@ describe("device polling network failures", () => {
         expect(saveCredentials).not.toHaveBeenCalled();
         expect(vi.getTimerCount()).toBe(0);
     });
-
 });
