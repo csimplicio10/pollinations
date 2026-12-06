@@ -1,0 +1,21 @@
+name: POLLI-18 Replicate poll deadline
+"on":
+  push:
+    branches: ["investigate/polli-18-replicate-poll-deadline"]
+permissions:
+  contents: read
+jobs:
+  prediction:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TEST_VCR_MODE: replay
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci
+      - run: npm test --workspace pollinations-gen -- test/image/replicateClient.test.ts
