@@ -1,3 +1,4 @@
+import open from "open";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { saveCredentials, setKeyOverride } from "../lib/config.js";
 import { ExitSignal, setOutputMode } from "../lib/output.js";
@@ -7,6 +8,8 @@ vi.mock("../lib/config.js", async (importOriginal) => {
     const actual = await importOriginal<typeof import("../lib/config.js")>();
     return { ...actual, saveCredentials: vi.fn() };
 });
+
+vi.mock("open", () => ({ default: vi.fn() }));
 
 afterEach(() => {
     vi.restoreAllMocks();
@@ -353,15 +356,22 @@ describe("device polling network failures", () => {
             }
             return new Promise<Response>((resolve, reject) => {
                 const timer = setTimeout(() => {
-                    resolve(Response.json({ error: "access_denied" }, {
-                        status: 400,
-                    }));
+                    resolve(
+                        Response.json(
+                            { error: "access_denied" },
+                            { status: 400 },
+                        ),
+                    );
                 }, 30_000);
-                init?.signal?.addEventListener("abort", () => {
-                    clearTimeout(timer);
-                    abortedAt = Date.now() - start;
-                    reject(init.signal?.reason);
-                }, { once: true });
+                init?.signal?.addEventListener(
+                    "abort",
+                    () => {
+                        clearTimeout(timer);
+                        abortedAt = Date.now() - start;
+                        reject(init.signal?.reason);
+                    },
+                    { once: true },
+                );
             });
         });
         const result = loginWithDeviceFlow({ browser: false }).then(
@@ -394,4 +404,84 @@ describe("device polling network failures", () => {
         expect(polls).toBe(1);
         expect(saveCredentials).not.toHaveBeenCalled();
     });
+    it("retries a timed-out poll with exponential backoff", async () => {
+        vi.useFakeTimers();
+        vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+        const start = Date.now();
+        const polls: number[] = [];
+        vi.stubGlobal("fetch", async (target: string, init?: RequestInit) => {
+            if (target.endsWith("/api/device/code")) {
+                return Response.json({ ...deviceCode, expires_in: 120 });
+            }
+            if (!target.endsWith("/api/device/token")) {
+                return Response.json({ githubUsername: "local-test" });
+            }
+            polls.push(Date.now() - start);
+            if (polls.length === 1) {
+                return new Promise<Response>((_, reject) => {
+                    init?.signal?.addEventListener(
+                        "abort",
+                        () => reject(init.signal?.reason),
+                        { once: true },
+                    );
+                });
+            }
+            if (polls.length === 2) throw new TypeError("fetch failed");
+            return Response.json({ access_token: "sk_local_test" });
+        });
+        const result = loginWithDeviceFlow({ browser: false });
+        await vi.runAllTimersAsync();
+        expect(await result).toBe("sk_local_test");
+        expect(polls).toEqual([5_000, 30_000, 50_000]);
+        expect(saveCredentials).toHaveBeenCalledExactlyOnceWith({
+            apiKey: "sk_local_test",
+        });
+        expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("does not restart the code lifetime after opening the browser", async () => {
+        vi.useFakeTimers();
+        vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+        vi.mocked(open).mockImplementationOnce(async () => {
+            await new Promise((resolve) => setTimeout(resolve, 12_000));
+            return {} as Awaited<ReturnType<typeof open>>;
+        });
+        let polls = 0;
+        vi.stubGlobal("fetch", async (target: string) => {
+            if (target.endsWith("/api/device/code")) {
+                return Response.json({ ...deviceCode, expires_in: 10 });
+            }
+            polls++;
+            return Response.json({ error: "access_denied" }, { status: 400 });
+        });
+        const result = expect(loginWithDeviceFlow()).rejects.toEqual(
+            new ExitSignal(1),
+        );
+        await vi.runAllTimersAsync();
+        await result;
+        expect(polls).toBe(0);
+        expect(saveCredentials).not.toHaveBeenCalled();
+    });
+
+    it("does not retry malformed JSON as a network timeout", async () => {
+        vi.useFakeTimers();
+        vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+        let polls = 0;
+        vi.stubGlobal("fetch", async (target: string) => {
+            if (target.endsWith("/api/device/code")) {
+                return Response.json(deviceCode);
+            }
+            polls++;
+            return new Response("{", { status: 200 });
+        });
+        const result = expect(
+            loginWithDeviceFlow({ browser: false }),
+        ).rejects.toBeInstanceOf(SyntaxError);
+        await vi.runAllTimersAsync();
+        await result;
+        expect(polls).toBe(1);
+        expect(saveCredentials).not.toHaveBeenCalled();
+        expect(vi.getTimerCount()).toBe(0);
+    });
+
 });
