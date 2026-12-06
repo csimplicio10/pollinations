@@ -1,0 +1,21 @@
+name: POLLI-04 isolated reproduction
+"on":
+  push:
+    branches: ["investigate/polli-04-kimi-usage"]
+permissions:
+  contents: read
+jobs:
+  reproduction:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TEST_VCR_MODE: replay
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci
+      - run: npm test --workspace pollinations-gen -- test/text/issue21437-reproduction.test.ts test/text/streamUsageFraming.test.ts
