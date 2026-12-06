@@ -77,37 +77,37 @@ jobs:
           set -euo pipefail
           echo "Applying PR 21543"
           git fetch --no-tags --depth=1 origin 2f2560686d88861e956c74103d517a98c6fac997 7f883aead675f9d64fdc64c00bf442f894fedb93
-          git diff --binary 2f2560686d88861e956c74103d517a98c6fac997 7f883aead675f9d64fdc64c00bf442f894fedb93 | git apply --index
+          git diff --binary 2f2560686d88861e956c74103d517a98c6fac997 7f883aead675f9d64fdc64c00bf442f894fedb93 -- gen.pollinations.ai/src/image/utils/replicateClient.ts gen.pollinations.ai/test/image/replicateClient.test.ts | git apply --index
           echo "Applying PR 21540"
           git fetch --no-tags --depth=1 origin 2f2560686d88861e956c74103d517a98c6fac997 b370f748525bc4af488978f0fd58423ba7d0ba00
-          git diff --binary 2f2560686d88861e956c74103d517a98c6fac997 b370f748525bc4af488978f0fd58423ba7d0ba00 | git apply --index
+          git diff --binary 2f2560686d88861e956c74103d517a98c6fac997 b370f748525bc4af488978f0fd58423ba7d0ba00 -- gen.pollinations.ai/src/utils/text-cache.ts gen.pollinations.ai/test/text-cache.test.ts | git apply --index
           echo "Applying PR 21529"
           git fetch --no-tags --depth=1 origin bbe581c5db3a43d0a40e9d840cf9708a2cda6898 057da207097062a16454019e85ae88bf75315665
-          git diff --binary bbe581c5db3a43d0a40e9d840cf9708a2cda6898 057da207097062a16454019e85ae88bf75315665 | git apply --index
+          git diff --binary bbe581c5db3a43d0a40e9d840cf9708a2cda6898 057da207097062a16454019e85ae88bf75315665 -- gen.pollinations.ai/src/text/responses/chatResponse.ts gen.pollinations.ai/test/text/responsesChatAdapter.test.ts | git apply --index
           echo "Applying PR 21538"
           git fetch --no-tags --depth=1 origin 2f2560686d88861e956c74103d517a98c6fac997 f0ce22770ec7edae14a84790e9859b6ebc1bfb04
-          git diff --binary 2f2560686d88861e956c74103d517a98c6fac997 f0ce22770ec7edae14a84790e9859b6ebc1bfb04 | git apply --index
+          git diff --binary 2f2560686d88861e956c74103d517a98c6fac997 f0ce22770ec7edae14a84790e9859b6ebc1bfb04 -- gen.pollinations.ai/src/text/responses/client.ts gen.pollinations.ai/test/text/responsesChatAdapter.test.ts | git apply --index
           echo "Applying PR 21536"
           git fetch --no-tags --depth=1 origin 2f2560686d88861e956c74103d517a98c6fac997 ff3fb6d483985f10980ee7023922997507d0bb1f
-          git diff --binary 2f2560686d88861e956c74103d517a98c6fac997 ff3fb6d483985f10980ee7023922997507d0bb1f | git apply --index
+          git diff --binary 2f2560686d88861e956c74103d517a98c6fac997 ff3fb6d483985f10980ee7023922997507d0bb1f -- packages/mcp/src/services/textService.js packages/mcp/test/textService.test.js | git apply --index
           echo "Applying PR 21549"
           git fetch --no-tags --depth=1 origin d992f208867b27cff0073fed83e977a791d383f5 4bb07bfcc116d87c58e51cb5e9b614d9e2c46091
-          git diff --binary d992f208867b27cff0073fed83e977a791d383f5 4bb07bfcc116d87c58e51cb5e9b614d9e2c46091 | git apply --index
+          git diff --binary d992f208867b27cff0073fed83e977a791d383f5 4bb07bfcc116d87c58e51cb5e9b614d9e2c46091 -- packages/mcp/src/services/textService.js packages/mcp/test/text-error-envelope.test.js | git apply --index
           echo "Applying PR 21521"
           git fetch --no-tags --depth=1 origin 43512f6672ea9d12ccb060816166f10fa5dbae47 59823bd7f45f06530c53e45dc6ff7b0c821ae979
-          git diff --binary 43512f6672ea9d12ccb060816166f10fa5dbae47 59823bd7f45f06530c53e45dc6ff7b0c821ae979 | git apply --index
+          git diff --binary 43512f6672ea9d12ccb060816166f10fa5dbae47 59823bd7f45f06530c53e45dc6ff7b0c821ae979 -- .github/workflows/ci-pull-request-checks.yml | git apply --index
           echo "Applying PR 21531"
           git fetch --no-tags --depth=1 origin 13f5ad592742b3deaf32791a1c5b1893c4368035 e3e724307191d414c3d79eadb67529b5792eed5e
-          git diff --binary 13f5ad592742b3deaf32791a1c5b1893c4368035 e3e724307191d414c3d79eadb67529b5792eed5e | git apply --index
+          git diff --binary 13f5ad592742b3deaf32791a1c5b1893c4368035 e3e724307191d414c3d79eadb67529b5792eed5e -- .github/workflows/ci-pull-request-checks.yml | git apply --index
           echo "Applying PR 21533"
           git fetch --no-tags --depth=1 origin 13f5ad592742b3deaf32791a1c5b1893c4368035 70777f6da0459e68fbc4a26b7a044dcf9a21779e
-          git diff --binary 13f5ad592742b3deaf32791a1c5b1893c4368035 70777f6da0459e68fbc4a26b7a044dcf9a21779e | git apply --index
+          git diff --binary 13f5ad592742b3deaf32791a1c5b1893c4368035 70777f6da0459e68fbc4a26b7a044dcf9a21779e -- .github/workflows/release-publish-npm-packages.yml | git apply --index
           echo "Applying PR 21504"
           git fetch --no-tags --depth=1 origin a55901ed42993ec5aa71282d330c6c383b4f9589 7c8d477b29bdcb15dcb02f009cde002e809607bf
-          git diff --binary a55901ed42993ec5aa71282d330c6c383b4f9589 7c8d477b29bdcb15dcb02f009cde002e809607bf | git apply --index
+          git diff --binary a55901ed42993ec5aa71282d330c6c383b4f9589 7c8d477b29bdcb15dcb02f009cde002e809607bf -- enter.pollinations.ai/frontend/src/api.ts enter.pollinations.ai/test/session-token.test.ts enter.pollinations.ai/test/staging-session-refusal.unit.test.ts | git apply --index
           echo "Applying PR 21432"
           git fetch --no-tags --depth=1 origin 715eee4e6bcf8e77ab483f5caf6d2a2a8b81e51b 64e8abef140cad89306cb3cd571369fdd6cc9143
-          git diff --binary 715eee4e6bcf8e77ab483f5caf6d2a2a8b81e51b 64e8abef140cad89306cb3cd571369fdd6cc9143 | git apply --index
+          git diff --binary 715eee4e6bcf8e77ab483f5caf6d2a2a8b81e51b 64e8abef140cad89306cb3cd571369fdd6cc9143 -- .claude/skills/pollinations-api/SKILL.md | git apply --index
           git diff --cached --check
           git diff --cached --stat
       - run: npm ci
