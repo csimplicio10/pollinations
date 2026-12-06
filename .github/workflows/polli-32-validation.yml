@@ -1,4 +1,4 @@
-name: POLLI-32 invalid async job envelope
+name: POLLI-32 final clean SDK candidate
 "on":
   push:
     branches: ["investigate/polli-32-null-job-envelope"]
@@ -11,53 +11,17 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
+          ref: d99bef2d6357a7a04cd60647e36e853af76f38b3
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@v5
         with:
           node-version: "24"
+      - run: git diff --check d992f208867b27cff0073fed83e977a791d383f5 HEAD
       - run: npm ci
-      - name: Add regression
-        run: |
-          cat > packages/sdk/src/media-job-envelope.test.ts <<'EOF'
-          import { afterEach, expect, it, vi } from "vitest";
-          import { Pollinations } from "./client.js";
-
-          afterEach(() => vi.unstubAllGlobals());
-
-          it.each([null, {}, { id: "bad", status: "pending", status_url: "/job" }])(
-              "rejects malformed HTTP 202 media job: %j",
-              async (payload) => {
-                  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(payload, { status: 202 })));
-                  const client = new Pollinations({ apiKey: "sk_test" });
-                  await expect(client.imageAsync("test")).rejects.toMatchObject({
-                      code: "INVALID_RESPONSE",
-                      status: 502,
-                  });
-              },
-          );
-          EOF
-          npx --no-install @biomejs/biome format --write packages/sdk/src/media-job-envelope.test.ts
-      - name: Reproduce on original
-        run: |
-          set +e
-          npm test --workspace @pollinations/sdk -- src/media-job-envelope.test.ts > /tmp/baseline.log 2>&1
-          rc=$?
-          cat /tmp/baseline.log
-          test "$rc" -eq 1 || exit 1
-          grep -q '1 failed' /tmp/baseline.log || exit 1
-          grep -q 'TypeError' /tmp/baseline.log
-      - name: Validate minimal candidate
-        run: |
-          python - <<'PY'
-          from pathlib import Path
-          p=Path("packages/sdk/src/client.ts")
-          s=p.read_text()
-          old='typeof job.id !== "string"'
-          assert s.count(old)==1
-          p.write_text(s.replace(old,'typeof job?.id !== "string"'))
-          PY
-          npm test --workspace @pollinations/sdk
-          npm run typecheck --workspace @pollinations/sdk
-          npm run build --workspace @pollinations/sdk
+      - run: npm test --workspace @pollinations/sdk
+      - run: npm run typecheck --workspace @pollinations/sdk
+      - run: npm run build --workspace @pollinations/sdk
       - run: npx --no-install @biomejs/biome check packages/sdk/src/client.ts packages/sdk/src/media-job-envelope.test.ts
-      - run: git diff --check && git diff --stat
+      - run: npm install --prefix packages/sdk --workspaces=false --package-lock-only --ignore-scripts
+      - run: git diff --exit-code -- packages/sdk
