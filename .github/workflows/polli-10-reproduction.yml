@@ -1,4 +1,4 @@
-name: POLLI-10 infra-watch test reproduction
+name: POLLI-10 validate Infra Watch PR gate
 "on":
   push:
     branches: ["investigate/polli-10-infra-watch-ci"]
@@ -16,5 +16,61 @@ jobs:
         with:
           node-version: "24"
       - run: npm ci
+      - name: Verify actual PR workflow selection and gate
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import fs from 'node:fs';
+          import os from 'node:os';
+          import path from 'node:path';
+          import { execFileSync } from 'node:child_process';
+          import { parse } from 'yaml';
+          const workflow = parse(fs.readFileSync('.github/workflows/ci-pull-request-checks.yml', 'utf8'));
+          const job = workflow.jobs['infra-watch'];
+          assert(workflow.jobs.gate.needs.includes('infra-watch'));
+          const selection = job.steps.find(s => s.id === 'changes').run;
+          const test = job.steps.find(s => s.name === 'Test Infra Watch');
+          assert.equal(test.if, "steps.changes.outputs.changed == 'true'");
+          assert.equal(test.run, 'npm test --prefix operations/monitoring/infra-watch');
+          const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'infra-watch-gate-'));
+          const git = (...args) => execFileSync('git', args, { cwd: dir, stdio: 'pipe' });
+          try {
+            git('init', '-q');
+            git('config', 'user.email', 'fixture@example.invalid');
+            git('config', 'user.name', 'CI fixture');
+            git('commit', '--allow-empty', '-qm', 'base');
+            for (const [file, expected] of [
+              ['operations/monitoring/infra-watch/src/rules.js', true],
+              ['shared/gpu-registry.ts', true],
+              ['enter.pollinations.ai/drizzle/9999_fixture.sql', true],
+              ['.github/workflows/ci-pull-request-checks.yml', true],
+              ['package-lock.json', true],
+              ['package.json', true],
+              ['README.md', false],
+              ['packages/polli-cli/src/lib/stream.ts', false]
+            ]) {
+              const target = path.join(dir, file);
+              fs.mkdirSync(path.dirname(target), {recursive:true});
+              fs.writeFileSync(target, 'fixture');
+              git('add', '--', file);
+              git('commit', '-qm', 'change');
+              const output = path.join(dir, '.git', 'output');
+              fs.writeFileSync(output, '');
+              execFileSync('bash', ['-e', '-c', selection], {cwd:dir, env:{...process.env, GITHUB_OUTPUT:output}});
+              assert.equal(fs.readFileSync(output, 'utf8').trim(), expected ? 'changed=true' : '', file);
+              console.log('PASS selection:', file, expected);
+            }
+            git('rm', '--', 'operations/monitoring/infra-watch/src/rules.js');
+            git('commit', '-qm', 'delete monitored file');
+            const output = path.join(dir,'.git','output');
+            fs.writeFileSync(output,'');
+            execFileSync('bash',['-e','-c',selection],{cwd:dir,env:{...process.env,GITHUB_OUTPUT:output}});
+            assert.equal(fs.readFileSync(output,'utf8').trim(),'changed=true');
+            console.log('PASS selection: deleted monitored file');
+          } finally {
+            fs.rmSync(dir,{recursive:true,force:true});
+          }
+          console.log('PASS: gate membership and 9 path selection scenarios');
+          JS
       - run: npm ci --prefix operations/monitoring/infra-watch
       - run: npm test --prefix operations/monitoring/infra-watch
