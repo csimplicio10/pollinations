@@ -78,13 +78,13 @@ const list = new Command("list")
                 apiKey: key,
             });
 
-            if (!res.data?.length) {
-                printInfo("No API keys found.");
+            if (getOutputMode() === "json") {
+                printResult(res.data ?? []);
                 return;
             }
 
-            if (getOutputMode() === "json") {
-                printResult(res.data);
+            if (!res.data?.length) {
+                printInfo("No API keys found.");
                 return;
             }
 
