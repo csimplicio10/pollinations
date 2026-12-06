@@ -1,4 +1,4 @@
-name: POLLI-09 isolated reproduction
+name: POLLI-09 full CLI validation
 "on":
   push:
     branches: ["investigate/polli-09-cli-sse-framing"]
@@ -16,4 +16,10 @@ jobs:
         with:
           node-version: "24"
       - run: npm ci --prefix packages/polli-cli
-      - run: npm test --prefix packages/polli-cli -- src/lib/stream.test.ts src/commands/gen/text.test.ts src/commands/gen/chat.test.ts src/commands/acp.test.ts
+      - run: npm test --prefix packages/polli-cli
+      - run: npm run build --prefix packages/polli-cli
+      - run: ./node_modules/.bin/tsc --noEmit -p tsconfig.json
+        working-directory: packages/polli-cli
+      - run: npm ci
+      - run: npx --no-install @biomejs/biome check --write packages/polli-cli/src/lib/stream.ts packages/polli-cli/src/lib/stream.test.ts packages/polli-cli/src/commands/gen/text.test.ts
+      - run: git diff --exit-code -- packages/polli-cli/src/lib/stream.ts packages/polli-cli/src/lib/stream.test.ts packages/polli-cli/src/commands/gen/text.test.ts
