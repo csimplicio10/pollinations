@@ -17,4 +17,6 @@ jobs:
           node-version: "24"
       - run: npm ci
       - run: npm run build:ui --workspace pollinations-enter
-      - run: npm exec --workspace pollinations-enter -- vitest run test/staging-session-refusal.unit.test.ts test/outage.unit.test.tsx test/staging-access.test.ts
+      - run: npm exec --workspace pollinations-enter -- vitest run test/staging-session-refusal.unit.test.ts test/outage.unit.test.tsx test/staging-access.test.ts test/session-token.test.ts test/last-events.unit.test.tsx
+      - run: npx --no-install @biomejs/biome check enter.pollinations.ai/frontend/src/api.ts enter.pollinations.ai/test/staging-session-refusal.unit.test.ts enter.pollinations.ai/test/session-token.test.ts
+      - run: npm exec --workspace pollinations-enter -- tsc --noEmit
