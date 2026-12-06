@@ -236,7 +236,7 @@ const toolSchema = z.object({
                 .optional()
                 .describe("Function description for the model"),
             parameters: z
-                .record(z.any())
+                .record(z.string(), z.any())
                 .optional()
                 .describe("JSON Schema for function parameters"),
             strict: z
@@ -267,7 +267,7 @@ const responseFormatSchema = z.object({
         .object({
             name: z.string().optional(),
             description: z.string().optional(),
-            schema: z.record(z.any()),
+            schema: z.record(z.string(), z.any()),
             strict: z.boolean().optional(),
         })
         .optional()
@@ -376,7 +376,7 @@ const chatParamsSchema = {
             z.object({
                 name: z.string(),
                 description: z.string().optional(),
-                parameters: z.record(z.any()).optional(),
+                parameters: z.record(z.string(), z.any()).optional(),
             }),
         )
         .optional()
@@ -412,7 +412,7 @@ const chatParamsSchema = {
         .optional()
         .describe("Number of top logprobs to return (0-20)"),
     logit_bias: z
-        .record(z.number().int())
+        .record(z.string(), z.number().int())
         .optional()
         .describe(
             "Token ID to bias mapping. Adjust likelihood of specific tokens",
