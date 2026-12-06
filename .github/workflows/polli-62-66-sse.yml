@@ -17,9 +17,9 @@ jobs:
           node-version: "24"
       - name: Extract exact baseline and candidate
         run: |
-          git fetch --no-tags --depth=1 origin 89136cfba15ed11604e50a466ac18497d85ddf35
+          git fetch --no-tags --depth=1 origin 017bb1b5c8189c2a634f3f97e22b271297ab4a70
           git show HEAD:gen.pollinations.ai/src/text/validatedSSEStream.ts > /tmp/original.mts
-          git show 89136cfba15ed11604e50a466ac18497d85ddf35:gen.pollinations.ai/src/text/validatedSSEStream.ts > /tmp/candidate.mts
+          git show 017bb1b5c8189c2a634f3f97e22b271297ab4a70:gen.pollinations.ai/src/text/validatedSSEStream.ts > /tmp/candidate.mts
       - name: Differential test and paired benchmark
         run: |
           cat > /tmp/equivalence.mjs <<'JS'
@@ -61,6 +61,16 @@ jobs:
             const failAt=i%4;
             assert.deepEqual(await run(candidate,bytes,sizes,failAt),await run(original,bytes,sizes,failAt),JSON.stringify({i,sizes,failAt}));
             cases++;
+          }
+          // Exercise threshold crossings and delimiters adjacent to the overlap.
+          for(const length of [4092,4093,4094,4095,4096,4097,4098,4100,8192,65536]){
+            for(const delimiter of ['\\n\\n','\\r\\n\\r\\n','\\r\\r','\\n\\r\\n','\\r\\n\\n','\\r\\r\\n']){
+              const bytes=enc.encode('x'.repeat(length)+delimiter+'🌼'+delimiter+'tail');
+              for(const sizes of [[64],[4093],[4096],[4097],[17,256,3,4096]]){
+                assert.deepEqual(await run(candidate,bytes,sizes),await run(original,bytes,sizes),JSON.stringify({length,delimiter,sizes}));
+                cases++;
+              }
+            }
           }
           console.log('DIFFERENTIAL_CASES',cases);
           JS
@@ -108,7 +118,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: 89136cfba15ed11604e50a466ac18497d85ddf35
+          ref: 017bb1b5c8189c2a634f3f97e22b271297ab4a70
           persist-credentials: false
       - uses: actions/setup-node@v5
         with:
