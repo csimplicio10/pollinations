@@ -1,0 +1,97 @@
+name: POLLI-38-39 four-way SDK and CLI
+"on":
+  push:
+    branches: ["investigate/polli-38-39-four-way"]
+permissions:
+  contents: read
+jobs:
+  sdk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - name: Combine exact candidate patches
+        run: |
+          set -euo pipefail
+          base=677d32cb2026bca804ac9d639dca793b7dd057b9
+          a=8f339d1614f8437f8113728c7d06438498707be3
+          b=417af7344898368dcc20464e749d9aa0842d3e9b
+          c=8a59eea330e5bc875907cfe4e2b36da6f05f9209
+          bc=d992f208867b27cff0073fed83e977a791d383f5
+          d=d99bef2d6357a7a04cd60647e36e853af76f38b3
+          git fetch --no-tags --depth=1 origin "$base" "$a" "$b" "$c" "$bc" "$d"
+          git diff --exit-code "$a" "$b" -- packages/sdk/package.json packages/sdk/package-lock.json
+          git diff --exit-code "$a" "$c" -- packages/sdk/package.json packages/sdk/package-lock.json
+          git diff --exit-code "$a" "$d" -- packages/sdk/package.json packages/sdk/package-lock.json
+          git diff --binary "$base" "$a" -- packages/sdk | git apply --index
+          git diff --binary "$base" "$b" -- packages/sdk/src | git apply --index
+          git diff --binary "$bc" "$c" -- packages/sdk/src | git apply --index
+          git diff --binary "$bc" "$d" -- packages/sdk/src | git apply --index
+          python - <<'PY'
+          from pathlib import Path
+          import subprocess
+          p = Path("packages/sdk/CHANGELOG.md")
+          s = p.read_text()
+          marker = "## [5.1.0-alpha.44]"
+          assert s.count(marker) == 1
+          for sha, prefix in [("417af7344898368dcc20464e749d9aa0842d3e9b", "- Device authorization"), ("8a59eea330e5bc875907cfe4e2b36da6f05f9209", "- Reject malformed account"), ("d99bef2d6357a7a04cd60647e36e853af76f38b3", "- Return the typed invalid-response")]:
+              other = subprocess.check_output(["git","show",f"{sha}:packages/sdk/CHANGELOG.md"], text=True)
+              entry = other.split("### Fixed\n\n",1)[1].split(marker,1)[0]
+              assert entry.startswith(prefix)
+              s = s.replace(marker, entry+marker,1)
+          p.write_text(s)
+          PY
+          git add packages/sdk/CHANGELOG.md
+          git diff --cached --check
+          git diff --cached --stat
+      - run: npm ci
+      - run: npm test --workspace @pollinations/sdk
+      - run: npm run typecheck --workspace @pollinations/sdk
+      - run: npm run build --workspace @pollinations/sdk
+      - run: npx --no-install @biomejs/biome check packages/sdk/src/client.ts packages/sdk/src/client.test.ts packages/sdk/src/react/chat-transport.ts packages/sdk/src/react/chat-transport.test.tsx packages/sdk/src/key-list-envelope.test.ts packages/sdk/src/media-job-envelope.test.ts
+      - run: npm install --prefix packages/sdk --workspaces=false --package-lock-only --ignore-scripts
+      - run: git diff --exit-code -- packages/sdk
+  cli:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - name: Combine pinned CLI patches
+        run: |
+          set -euo pipefail
+          a=fb2b99ce0892f6d72673b6d5688659c1a511029d
+          b=9c0a17243acc6f15340f3e67b8077b951ac169bc
+          c=9380603f2bd7ded0d1024594945568a08a7c28e5
+          ba=a55901ed42993ec5aa71282d330c6c383b4f9589
+          bb=db457c424670bb60a6216ed12acafe25e76dff52
+          bc=43512f6672ea9d12ccb060816166f10fa5dbae47
+          d=df0ecb7af617d6f0667cc611e340750de835930c
+          bd=d992f208867b27cff0073fed83e977a791d383f5
+          git fetch --no-tags --depth=1 origin "$a" "$b" "$c" "$d" "$ba" "$bb" "$bc" "$bd"
+          git diff --exit-code "$a" "$b" -- packages/polli-cli/package.json packages/polli-cli/package-lock.json
+          git diff --exit-code "$a" "$c" -- packages/polli-cli/package.json packages/polli-cli/package-lock.json
+          git diff --exit-code "$a" "$d" -- packages/polli-cli/package.json packages/polli-cli/package-lock.json
+          git diff --binary "$ba" "$a" -- packages/polli-cli | git apply --index
+          git diff --binary "$bb" "$b" -- packages/polli-cli/src | git apply --index
+          git diff --binary "$bc" "$c" -- packages/polli-cli/src | git apply --index
+          git diff --binary "$bd" "$d" -- packages/polli-cli/src | git apply --index
+          git diff --cached --check
+          git diff --cached --stat
+      - run: npm ci
+      - run: npm ci --prefix packages/polli-cli --workspaces=false
+      - run: npm test --prefix packages/polli-cli --workspaces=false
+      - run: npm run build --prefix packages/polli-cli --workspaces=false
+      - run: cd packages/polli-cli && npx --no-install tsc --noEmit
+      - run: npx --no-install @biomejs/biome check packages/polli-cli/src/commands/auth.ts packages/polli-cli/src/commands/auth.test.ts packages/polli-cli/src/commands/keys.ts packages/polli-cli/src/commands/keys.test.ts packages/polli-cli/src/lib/stream.ts packages/polli-cli/src/lib/stream.test.ts packages/polli-cli/src/commands/gen/text.test.ts packages/polli-cli/src/commands/gen/audio.ts packages/polli-cli/src/commands/gen/audio.test.ts
+      - run: npm install --prefix packages/polli-cli --workspaces=false --package-lock-only --ignore-scripts
+      - run: git diff --exit-code -- packages/polli-cli
