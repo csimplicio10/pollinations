@@ -1,4 +1,4 @@
-name: POLLI-08 isolated reproduction
+name: POLLI-08 full CLI validation
 "on":
   push:
     branches: ["investigate/polli-08-empty-keys-json"]
@@ -16,4 +16,10 @@ jobs:
         with:
           node-version: "24"
       - run: npm ci --prefix packages/polli-cli
-      - run: npm test --prefix packages/polli-cli -- src/commands/keys.test.ts
+      - run: npm test --prefix packages/polli-cli
+      - run: npm run build --prefix packages/polli-cli
+      - run: ./node_modules/.bin/tsc --noEmit -p tsconfig.json
+        working-directory: packages/polli-cli
+      - run: npm ci
+      - run: npx --no-install @biomejs/biome check --write packages/polli-cli/src/commands/keys.ts packages/polli-cli/src/commands/keys.test.ts
+      - run: git diff --exit-code -- packages/polli-cli/src/commands/keys.ts packages/polli-cli/src/commands/keys.test.ts
