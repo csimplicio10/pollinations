@@ -1,0 +1,61 @@
+name: POLLI-64 paired parser benchmark
+"on":
+  push:
+    branches: ["investigate/polli-64-sse-parser-benchmark"]
+permissions:
+  contents: read
+jobs:
+  paired:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci
+      - name: Compare exact implementations with actual SSE parser
+        run: |
+          git fetch --no-tags --depth=1 origin 1472dc11f77d30fbe1ad0823ad77133c5ccbf646
+          git show HEAD:gen.pollinations.ai/src/text/validatedSSEStream.ts > original.mts
+          git show 1472dc11f77d30fbe1ad0823ad77133c5ccbf646:gen.pollinations.ai/src/text/validatedSSEStream.ts > candidate.mts
+          cat > polli-paired.mjs <<'JS'
+          import assert from 'node:assert/strict';
+          import {performance} from 'node:perf_hooks';
+          import {createParser} from 'eventsource-parser';
+          import {validatedSSEStream as original} from './original.mts';
+          import {validatedSSEStream as candidate} from './candidate.mts';
+          const encoder=new TextEncoder();
+          const event=(content)=>'data: '+JSON.stringify({choices:[{delta:{content}}]})+'\n\n';
+          const tail='data: {"usage":{"prompt_tokens":1,"completion_tokens":2,"total_tokens":3}}\n\ndata: [DONE]\n\n';
+          const median=a=>[...a].sort((x,y)=>x-y)[Math.floor(a.length/2)];
+          async function trial(fn,input,bytes,chunk,eventCount){
+            let offset=0,count=0;
+            const decoder=new TextDecoder();
+            const parser=createParser({onEvent(e){if(e.data!=='[DONE]')JSON.parse(e.data);count++;}});
+            const stream=new ReadableStream({pull(c){
+              if(offset===bytes.length){c.close();return;}
+              c.enqueue(bytes.slice(offset,offset+chunk));offset=Math.min(bytes.length,offset+chunk);
+            }});
+            const t=performance.now();
+            const output=await new Response(fn(stream,{feed(b){parser.feed(decoder.decode(b,{stream:true}));},finish(){parser.feed(decoder.decode());}},()=>encoder.encode('ERROR'))).text();
+            const ms=performance.now()-t;
+            assert.equal(output,input);assert.equal(count,eventCount+2);
+            return ms;
+          }
+          for(const size of [65536,262144]) for(const chunk of [64,4096]) for(const shape of ['single','many']){
+            const count=shape==='single'?1:size/256;
+            const input=(shape==='single'?event('x'.repeat(size)):event('x'.repeat(256)).repeat(count))+tail;
+            const bytes=encoder.encode(input),a=[],b=[];
+            for(let rep=0;rep<11;rep++){
+              for(const [mode,fn] of rep%2===0?[['a',original],['b',candidate]]:[['b',candidate],['a',original]]){
+                const ms=await trial(fn,input,bytes,chunk,count);
+                if(rep>=2)(mode==='a'?a:b).push(ms);
+              }
+            }
+            console.log('POLLI_PAIRED '+JSON.stringify({size,chunk,shape,bytes:bytes.length,original:median(a),candidate:median(b),a,b}));
+          }
+          JS
+          node polli-paired.mjs
