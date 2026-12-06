@@ -1,0 +1,51 @@
+name: POLLI-26 MCP error envelope
+"on":
+  push:
+    branches: ["investigate/polli-26-mcp-error-envelope"]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci
+      - name: Reproduce against unchanged source
+        run: |
+          set +e
+          node --test packages/mcp/test/text-error-envelope.test.js > /tmp/baseline.log 2>&1
+          result=$?
+          cat /tmp/baseline.log
+          test "$result" -eq 1 || exit 1
+          grep -q 'fail 3' /tmp/baseline.log || exit 1
+          grep -q 'Missing expected rejection' /tmp/baseline.log
+      - name: Apply minimal candidate
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          p = Path("packages/mcp/src/services/textService.js")
+          s = p.read_text()
+          old = "        const choice = result.choices?.[0];"
+          new = '''        if (result.error != null) {
+              throw new Error(
+                  typeof result.error === "string"
+                      ? result.error
+                      : result.error.message ?? "Chat completion failed",
+              );
+          }
+
+          const choice = result.choices?.[0];'''
+          assert s.count(old) == 1
+          p.write_text(s.replace(old, new))
+          PY
+          npx --no-install @biomejs/biome format --write packages/mcp/src/services/textService.js packages/mcp/test/text-error-envelope.test.js
+          git diff --check
+      - run: npm test --workspace pollinations-mcp-core
+      - run: npx --no-install @biomejs/biome check packages/mcp/src/services/textService.js packages/mcp/test/text-error-envelope.test.js
+      - run: git diff -- packages/mcp/src/services/textService.js packages/mcp/test/text-error-envelope.test.js
