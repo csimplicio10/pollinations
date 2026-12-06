@@ -18,9 +18,9 @@ jobs:
       - run: npm ci
       - name: Compare exact implementations with actual SSE parser
         run: |
-          git fetch --no-tags --depth=1 origin 1472dc11f77d30fbe1ad0823ad77133c5ccbf646
+          git fetch --no-tags --depth=1 origin 89136cfba15ed11604e50a466ac18497d85ddf35
           git show HEAD:gen.pollinations.ai/src/text/validatedSSEStream.ts > original.mts
-          git show 1472dc11f77d30fbe1ad0823ad77133c5ccbf646:gen.pollinations.ai/src/text/validatedSSEStream.ts > candidate.mts
+          git show 89136cfba15ed11604e50a466ac18497d85ddf35:gen.pollinations.ai/src/text/validatedSSEStream.ts > candidate.mts
           cat > polli-paired.mjs <<'JS'
           import assert from 'node:assert/strict';
           import {performance} from 'node:perf_hooks';
