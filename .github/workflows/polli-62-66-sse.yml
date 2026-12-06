@@ -1,0 +1,119 @@
+name: POLLI-62-66 SSE equivalence performance and memory
+"on":
+  push:
+    branches: ["investigate/polli-62-66-sse-performance"]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - name: Extract exact baseline and candidate
+        run: |
+          git fetch --no-tags --depth=1 origin 3d301ba47dcc651d1d31efae2dc050b4bce87dcf
+          git show HEAD:gen.pollinations.ai/src/text/validatedSSEStream.ts > /tmp/original.mts
+          git show 3d301ba47dcc651d1d31efae2dc050b4bce87dcf:gen.pollinations.ai/src/text/validatedSSEStream.ts > /tmp/candidate.mts
+      - name: Differential test and paired benchmark
+        run: |
+          cat > /tmp/equivalence.mjs <<'JS'
+          import assert from 'node:assert/strict';
+          import {validatedSSEStream as original} from './original.mts';
+          import {validatedSSEStream as candidate} from './candidate.mts';
+          const enc=new TextEncoder();
+          const dec=new TextDecoder();
+          async function run(fn,bytes,sizes,failAt=0){
+            let offset=0,index=0,feeds=[],finished=0;
+            const stream=new ReadableStream({pull(c){
+              if(offset===bytes.length){c.close();return;}
+              const end=Math.min(bytes.length,offset+sizes[index++%sizes.length]);
+              c.enqueue(bytes.slice(offset,end));offset=end;
+            }});
+            const out=fn(stream,{feed(b){feeds.push(Buffer.from(b).toString('hex'));if(failAt===feeds.length)throw Error('fixture');},finish(){finished++;}},()=>enc.encode('ERROR'));
+            const reader=out.getReader();const chunks=[];
+            try{while(true){const {done,value}=await reader.read();if(done)break;chunks.push(Buffer.from(value).toString('hex'));}}finally{reader.releaseLock();}
+            return {chunks,feeds,finished};
+          }
+          let cases=0;
+          const alphabet=['a','\r','\n','🌼'];
+          for(let length=0;length<=5;length++){
+            for(let n=0;n<4**length;n++){
+              let x=n,s='';
+              for(let j=0;j<length;j++){s+=alphabet[x%4];x=Math.floor(x/4);}
+              const bytes=enc.encode(s);
+              for(const size of [1,2,3,4,7]){
+                assert.deepEqual(await run(candidate,bytes,[size]),await run(original,bytes,[size]),JSON.stringify({s,size}));
+                cases++;
+              }
+            }
+          }
+          let seed=24680;
+          const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed;};
+          for(let i=0;i<1000;i++){
+            const bytes=Uint8Array.from({length:1+rnd()%240},()=>rnd()%256);
+            const sizes=Array.from({length:7},()=>1+rnd()%19);
+            const failAt=i%4;
+            assert.deepEqual(await run(candidate,bytes,sizes,failAt),await run(original,bytes,sizes,failAt),JSON.stringify({i,sizes,failAt}));
+            cases++;
+          }
+          console.log('DIFFERENTIAL_CASES',cases);
+          JS
+          node /tmp/equivalence.mjs
+          cat > /tmp/measure.mjs <<'JS'
+          import assert from 'node:assert/strict';
+          import {performance} from 'node:perf_hooks';
+          import {validatedSSEStream as original} from './original.mts';
+          import {validatedSSEStream as candidate} from './candidate.mts';
+          const enc=new TextEncoder();
+          const mode=process.argv[2],size=Number(process.argv[3]),chunk=Number(process.argv[4]),shape=process.argv[5];
+          const fn=mode==='original'?original:candidate;
+          const text=shape==='single'?'data: '+JSON.stringify({content:'x'.repeat(size)})+'\n\n':('data: '+JSON.stringify({content:'x'.repeat(256)})+'\n\n').repeat(size/256);
+          const bytes=enc.encode(text);
+          async function trial(){
+            global.gc();
+            const startHeap=process.memoryUsage().heapUsed,startRss=process.memoryUsage().rss;
+            let peakHeap=startHeap,peakRss=startRss,offset=0,pulls=0;
+            const sample=()=>{const m=process.memoryUsage();peakHeap=Math.max(peakHeap,m.heapUsed);peakRss=Math.max(peakRss,m.rss);};
+            const body=new ReadableStream({pull(c){if(offset===bytes.length){c.close();return;}c.enqueue(bytes.slice(offset,offset+chunk));offset=Math.min(bytes.length,offset+chunk);if(++pulls%32===0)sample();}});
+            const started=performance.now();
+            const result=await new Response(fn(body,{feed(){},finish(){}},()=>enc.encode('ERROR'))).text();
+            const ms=performance.now()-started;
+            sample();assert.equal(result,text);
+            return {ms,heap_delta:peakHeap-startHeap,rss_delta:peakRss-startRss};
+          }
+          await trial();
+          const results=[];for(let i=0;i<3;i++)results.push(await trial());
+          console.log('POLLI_MEASURE '+JSON.stringify({mode,size,chunk,shape,bytes:bytes.length,results}));
+          JS
+          for size in 65536 262144; do
+            for chunk in 64 4096; do
+              for shape in single many; do
+                for mode in original candidate; do
+                  node --expose-gc /tmp/measure.mjs "$mode" "$size" "$chunk" "$shape"
+                done
+              done
+            done
+          done
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TEST_VCR_MODE: replay
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 3d301ba47dcc651d1d31efae2dc050b4bce87dcf
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci
+      - run: npm test --workspace pollinations-gen -- test/text/incrementalSSEFraming.test.ts test/text/streamUsageFraming.test.ts test/text/genericOpenAIClient.test.ts test/text/responsesChatAdapter.test.ts test/text/responsesAdaptedChat.test.ts test/text/responses.test.ts test/text/agents/runtime.test.ts test/text-cache.test.ts test/generation-deduplication.test.ts --testTimeout 30000
+      - run: npm run typecheck --workspace pollinations-gen
+      - run: npx --no-install @biomejs/biome check gen.pollinations.ai/src/text/validatedSSEStream.ts gen.pollinations.ai/test/text/incrementalSSEFraming.test.ts
