@@ -86,3 +86,36 @@ it.each(["null", "42", "[]"])(
         );
     },
 );
+
+it("does not dispatch a partial event before its terminating blank line", async () => {
+    const response = new Response(
+        'data: {"choices":[{"delta":{"content":"unfinished"}}]}\n',
+    );
+    await expect(streamSSE(response).next()).rejects.toThrow(
+        "Stream interrupted before [DONE]",
+    );
+});
+
+it("does not treat two data lines as separate JSON events", async () => {
+    const response = new Response(
+        'data: {"choices":[]}\ndata: {"choices":[]}\n\ndata: [DONE]\n\n',
+    );
+    await expect(streamSSE(response).next()).rejects.toThrow(
+        "Invalid JSON in SSE event",
+    );
+});
+
+it("preserves usage and ignores comment-only events", async () => {
+    const response = new Response(
+        ': ping\r\n\r\ndata: {"choices":[{"delta":{"content":"ok"}}]}\r\n\r\n: ping\n\ndata: {"choices":[],"usage":{"total_tokens":7}}\n\ndata: [DONE]\n\n',
+    );
+    const usage: number[] = [];
+    const chunks: string[] = [];
+    for await (const chunk of streamSSE(response, (event) => {
+        if (event.usage) usage.push(event.usage.total_tokens ?? 0);
+    })) {
+        chunks.push(chunk);
+    }
+    expect(chunks).toEqual(["ok"]);
+    expect(usage).toEqual([7]);
+});
