@@ -18,9 +18,9 @@ jobs:
       - run: npm ci
       - name: Compare exact implementations with actual SSE parser
         run: |
-          git fetch --no-tags --depth=1 origin 89136cfba15ed11604e50a466ac18497d85ddf35
+          git fetch --no-tags --depth=1 origin 017bb1b5c8189c2a634f3f97e22b271297ab4a70
           git show HEAD:gen.pollinations.ai/src/text/validatedSSEStream.ts > original.mts
-          git show 89136cfba15ed11604e50a466ac18497d85ddf35:gen.pollinations.ai/src/text/validatedSSEStream.ts > candidate.mts
+          git show 017bb1b5c8189c2a634f3f97e22b271297ab4a70:gen.pollinations.ai/src/text/validatedSSEStream.ts > candidate.mts
           cat > polli-paired.mjs <<'JS'
           import assert from 'node:assert/strict';
           import {performance} from 'node:perf_hooks';
@@ -49,10 +49,10 @@ jobs:
             const count=shape==='single'?1:size/256;
             const input=(shape==='single'?event('x'.repeat(size)):event('x'.repeat(256)).repeat(count))+tail;
             const bytes=encoder.encode(input),a=[],b=[];
-            for(let rep=0;rep<11;rep++){
+            for(let rep=0;rep<23;rep++){
               for(const [mode,fn] of rep%2===0?[['a',original],['b',candidate]]:[['b',candidate],['a',original]]){
                 const ms=await trial(fn,input,bytes,chunk,count);
-                if(rep>=2)(mode==='a'?a:b).push(ms);
+                if(rep>=4)(mode==='a'?a:b).push(ms);
               }
             }
             console.log('POLLI_PAIRED '+JSON.stringify({size,chunk,shape,bytes:bytes.length,original:median(a),candidate:median(b),a,b}));
