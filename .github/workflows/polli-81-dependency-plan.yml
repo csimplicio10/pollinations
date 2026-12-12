@@ -1,0 +1,26 @@
+name: POLLI-81 dependency repair plans
+"on":
+  push:
+    branches: ["test/polli-81-dependency-plan-20261212"]
+permissions:
+  contents: read
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [".", "apps/mcp/calculators"]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: cb98fd569e7faf81b1bd6d81b53363543bf4e1ce
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - working-directory: ${{ matrix.package }}
+        run: npm audit fix --package-lock-only --ignore-scripts --dry-run --json
+        continue-on-error: true
+      - run: git diff --exit-code
