@@ -1,0 +1,79 @@
+name: POLLI-101 MP4 media boxes
+"on":
+  push:
+    branches: ["test/polli-101-video-mime-20261212"]
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 829556665af690a3b3006dd999c8b4db9d25eb88
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci
+      - run: npx --no-install vitest run --config shared/vitest.config.ts shared/video-mime.test.ts
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 95343697d5e0904726040775b973f31555af8607
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci
+      - run: npx --no-install vitest run --config shared/vitest.config.ts
+      - run: npx --no-install @biomejs/biome check shared/video-mime.ts shared/video-mime.test.ts shared/vitest.config.ts
+      - run: git diff --exit-code
+  decoded-video:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 95343697d5e0904726040775b973f31555af8607
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: |
+          ffmpeg -v error -y -f lavfi -i color=c=blue:s=32x32:r=2:d=1 -c:v libx264 -pix_fmt yuv420p /tmp/original.mp4
+          python - <<'PY'
+          import struct,pathlib
+          b=pathlib.Path('/tmp/original.mp4').read_bytes()
+          off=0
+          boxes=[]
+          while off<len(b):
+              size,typ=struct.unpack_from('>I4s',b,off)
+              assert size>=8 and off+size<=len(b)
+              boxes.append((off,size,typ))
+              off+=size
+          for (o,s,t),(o2,s2,t2) in zip(boxes,boxes[1:]):
+              if t==b'free' and s==8 and t2==b'mdat':
+                  out=b[:o]+struct.pack('>I4sQ',1,b'mdat',s2+8)+b[o2+8:]
+                  assert len(out)==len(b)
+                  pathlib.Path('/tmp/extended.mp4').write_bytes(out)
+                  break
+          else:
+              raise AssertionError("expected adjacent free and mdat boxes")
+          PY
+          ffmpeg -v error -i /tmp/original.mp4 -f framemd5 /tmp/original.md5
+          ffmpeg -v error -i /tmp/extended.mp4 -f framemd5 /tmp/extended.md5
+          diff /tmp/original.md5 /tmp/extended.md5
+          node --input-type=module <<'JS'
+          import assert from "node:assert/strict";
+          import {readFileSync} from "node:fs";
+          import {detectVideoMimeType} from "./shared/video-mime.ts";
+          for(const path of ["/tmp/original.mp4","/tmp/extended.mp4"]){
+            assert.equal(detectVideoMimeType(readFileSync(path)),"video/mp4");
+            console.log(path+" accepted; decoded frame checksums identical");
+          }
+          JS
