@@ -1,0 +1,38 @@
+name: POLLI-90 public SDK types
+"on":
+  push:
+    branches: ["test/polli-90-sdk-public-types-20261212"]
+permissions:
+  contents: read
+jobs:
+  consumer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: baseline
+            ref: cb98fd569e7faf81b1bd6d81b53363543bf4e1ce
+          - variant: candidate
+            ref: dad0d8d10b10923da796db22b947969ea906e055
+    name: consumer (${{ matrix.variant }})
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ matrix.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci
+      - run: npm run build --workspace @pollinations/sdk
+      - name: Compile public package consumer
+        run: |
+          printf '%s\n' 'import { type DailyUsageOptions, getDailyUsage } from "@pollinations/sdk";' 'const options: DailyUsageOptions = { days: 7 };' 'void getDailyUsage(options);' > polli-consumer-check.mts
+          npx --no-install tsc --noEmit --strict --skipLibCheck --target ES2022 --module NodeNext --moduleResolution NodeNext polli-consumer-check.mts
+          rm polli-consumer-check.mts
+      - run: npm test --workspace @pollinations/sdk
+      - run: npm run typecheck --workspace @pollinations/sdk
+      - run: npx --no-install @biomejs/biome check packages/sdk/src/index.ts
+      - run: git diff --exit-code
