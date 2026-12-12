@@ -1,0 +1,28 @@
+name: POLLI-81 dependency audit
+"on":
+  push:
+    branches: ["test/polli-81-audit-20261212"]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [".", "apps/mcp/calculators", "packages/polli-cli"]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: cb98fd569e7faf81b1bd6d81b53363543bf4e1ce
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - working-directory: ${{ matrix.package }}
+        run: npm audit --json
+        continue-on-error: true
+      - working-directory: ${{ matrix.package }}
+        run: npm audit --omit=dev --json
+        continue-on-error: true
