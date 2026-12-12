@@ -1,0 +1,23 @@
+name: POLLI-94 legacy DOI R2
+"on":
+  push:
+    branches: ["test/polli-94-legacy-doi-r2-20261212"]
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 41c6f415bf18ec275f80ef4a19aee46c9d5a92c8
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci --prefix apps/mcp/research
+      - run: npm test --prefix apps/mcp/research
+      - run: npm ci
+      - run: npx --no-install @biomejs/biome check apps/mcp/research/tools/europe-pmc.js apps/mcp/research/worker.test.js
+      - run: git diff --exit-code
