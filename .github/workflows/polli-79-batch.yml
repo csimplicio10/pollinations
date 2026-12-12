@@ -1,0 +1,78 @@
+name: POLLI-79 parallel regressions
+"on":
+  push:
+    branches: ["test/polli-79-batch-20261212"]
+permissions:
+  contents: read
+jobs:
+  geo-baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 9e5bf035a24de69a363d34ca9559a54e40f37022
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci --prefix apps/mcp/calculators
+      - working-directory: apps/mcp/calculators
+        run: node --test --test-name-pattern="distance_between treats equivalent" worker.test.js
+  geo-candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 187fecb41351c4cc114b47126e72be55e0751d2c
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci --prefix apps/mcp/calculators
+      - run: npm test --prefix apps/mcp/calculators
+      - run: npm ci
+      - run: npx --no-install @biomejs/biome check apps/mcp/calculators/tools/geo.js apps/mcp/calculators/worker.test.js
+  base64-baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 58f9d52c54a9dea93e7ef07325d0316dfb76b076
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci --prefix apps/mcp/calculators
+      - working-directory: apps/mcp/calculators
+        run: node --test --test-name-pattern="transform_encoding rejects incomplete" worker.test.js
+  base64-candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 5246c6cbd850e01aa9e1e7dd735f1b4c237e56ee
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci --prefix apps/mcp/calculators
+      - run: npm test --prefix apps/mcp/calculators
+      - run: npm ci
+      - run: npx --no-install @biomejs/biome check apps/mcp/calculators/tools/encoding.js apps/mcp/calculators/worker.test.js
+  cli-complement:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: d897a3ad9aebfa8daa6cd53220c1ac3f86301c74
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci --prefix packages/polli-cli
+      - run: npm test --prefix packages/polli-cli -- src/lib/config.test.ts src/lib/output.test.ts src/lib/stream.test.ts
