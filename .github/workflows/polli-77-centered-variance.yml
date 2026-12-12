@@ -1,0 +1,36 @@
+name: POLLI-77 centered variance regression
+"on":
+  push:
+    branches: ["test/polli-77-centered-variance-20261212"]
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: fe64059de3eba7dcb16d3ce4c7cc580aee7e557b
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci --prefix apps/mcp/calculators
+      - working-directory: apps/mcp/calculators
+        run: node --test --test-name-pattern="summarize_numbers preserves small spreads" worker.test.js
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 93ad6aafccc72c93d666c6b20a77df0d3f53664f
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci --prefix apps/mcp/calculators
+      - run: npm test --prefix apps/mcp/calculators
+      - run: npm ci
+      - run: npx --no-install @biomejs/biome check apps/mcp/calculators/tools/stats.js apps/mcp/calculators/worker.test.js
