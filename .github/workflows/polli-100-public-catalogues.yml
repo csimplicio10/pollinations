@@ -1,0 +1,58 @@
+name: POLLI-100 public catalogues
+"on":
+  push:
+    branches: ["test/polli-100-public-catalogues-20261212"]
+permissions:
+  contents: read
+jobs:
+  gbif:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: |
+          node --input-type=module <<'JS'
+          import assert from "node:assert/strict";
+          async function get(path){
+            const r=await fetch("https://api.gbif.org/v1/"+path,{signal:AbortSignal.timeout(15000)});
+            assert.equal(r.status,200);
+            return r.json();
+          }
+          const ranks=["kingdom","phylum","class","order","family","genus","species"];
+          let matches=0,diffs=0;
+          for(const name of ["Canis vulpes","Felis concolor","Rana catesbeiana","Canis familiaris","Aster tripolium","Acacia albida","Lycopersicon esculentum","Brassica campestris","Gadus merlangus","Pseudomonas solanacearum"]){
+            const m=await get("species/match?"+new URLSearchParams({name}));
+            if(!m.acceptedUsageKey){console.log(JSON.stringify({name,matchType:m.matchType,status:m.status}));continue;}
+            matches++;
+            const a=await get("species/"+m.acceptedUsageKey);
+            const differences=ranks.filter(k=>m[k]&&a[k]&&m[k]!==a[k]).map(k=>[k,m[k],a[k]]);
+            if(differences.length)diffs++;
+            console.log(JSON.stringify({name,matched:m.scientificName,accepted:a.scientificName,key:m.acceptedUsageKey,differences}));
+          }
+          console.log(JSON.stringify({matches,diffs}));
+          JS
+  europe-pmc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: |
+          node --input-type=module <<'JS'
+          import assert from "node:assert/strict";
+          let records=0,differ=0;
+          for(const source of ["PMC","MED","PPR","AGR","CBA","PAT"]){
+            const params=new URLSearchParams({query:"SRC:"+source,format:"json",resultType:"lite",pageSize:"50"});
+            const r=await fetch("https://www.ebi.ac.uk/europepmc/webservices/rest/search?"+params,{signal:AbortSignal.timeout(15000)});
+            assert.equal(r.status,200);
+            const data=await r.json();
+            const rows=data.resultList?.result??[];
+            const different=rows.filter(x=>x.pmid&&x.pmid!==x.id).map(x=>({source:x.source,id:x.id,pmid:x.pmid}));
+            records+=rows.length;differ+=different.length;
+            console.log(JSON.stringify({source,records:rows.length,different}));
+          }
+          console.log(JSON.stringify({records,differ}));
+          JS
