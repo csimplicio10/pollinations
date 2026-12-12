@@ -1,0 +1,37 @@
+name: POLLI-91 CLI SSE reader R2
+"on":
+  push:
+    branches: ["test/polli-91-cli-sse-release-r2-20261212"]
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: da606a4780be5c104653b0f90402f463c2daaa39
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci --prefix packages/polli-cli
+      - run: npm test --prefix packages/polli-cli -- src/lib/stream.test.ts -t "releases the response reader"
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 771477a6373d63e646f003f1ae7cad4cf07f75e2
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci --prefix packages/polli-cli
+      - run: npm test --prefix packages/polli-cli
+      - run: npm run build --prefix packages/polli-cli
+      - run: npm ci
+      - run: npx --no-install @biomejs/biome check packages/polli-cli/src/lib/stream.ts packages/polli-cli/src/lib/stream.test.ts
+      - run: git diff --exit-code
