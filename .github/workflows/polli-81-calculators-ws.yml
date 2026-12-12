@@ -1,0 +1,27 @@
+name: POLLI-81 scoped dependency validation
+"on":
+  push:
+    branches: ["test/polli-81-calculators-ws-20261212"]
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 21fc9b8e3df41dfbf58bc167667b8c58f5e375d9
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - working-directory: apps/mcp/calculators
+        run: npm ci
+      - working-directory: apps/mcp/calculators
+        run: npm ls ws
+      - working-directory: apps/mcp/calculators
+        run: npm audit --json
+      - working-directory: apps/mcp/calculators
+        run: npm test
+      - run: git diff --exit-code
