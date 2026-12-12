@@ -1492,3 +1492,28 @@ test("Hex.pm invalid package names fail with zero upstream calls", async (t) => 
         );
     }
 });
+
+test("Rust sparse index combines values for shared feature names", async (t) => {
+    t.mock.method(globalThis, "fetch", async () =>
+        new Response(
+            JSON.stringify({
+                name: "example",
+                vers: "1.0.0",
+                deps: [],
+                features: { std: [], shared: ["std"] },
+                features2: { shared: ["dep:extra"], extra: ["dep:extra"] },
+                v: 2,
+                yanked: false,
+            }),
+        ),
+    );
+    const data = await call(await clientFor(t), "package_lookup", {
+        ecosystem: "crates",
+        name: "example",
+    });
+    assert.deepEqual(data.features, {
+        std: [],
+        shared: ["std", "dep:extra"],
+        extra: ["dep:extra"],
+    });
+});
