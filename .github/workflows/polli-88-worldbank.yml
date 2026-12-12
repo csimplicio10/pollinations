@@ -1,0 +1,37 @@
+name: POLLI-88 World Bank regression
+"on":
+  push:
+    branches: ["test/polli-88-worldbank-20261212"]
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 52f936037f1d07399c88966b6f8412550cd514c1
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci --prefix apps/mcp/research
+      - working-directory: apps/mcp/research
+        run: node --test --test-name-pattern="World Bank keeps countries separate" worker.test.js
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ad8086c9ba44e9cb8f219d617e9f36dddd280a81
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci --prefix apps/mcp/research
+      - run: npm test --prefix apps/mcp/research
+      - run: npm ci
+      - run: npx --no-install @biomejs/biome check apps/mcp/research/tools/worldbank.js apps/mcp/research/worker.test.js
+      - run: git diff --exit-code
