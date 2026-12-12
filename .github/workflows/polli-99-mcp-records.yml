@@ -1,0 +1,36 @@
+name: POLLI-99 MCP records
+"on":
+  push:
+    branches: ["test/polli-99-mcp-records-20261212"]
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 67684addb84c15c787746287c97f4c0be0913ad3
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci
+      - working-directory: packages/mcp
+        run: node --test --test-name-pattern="nonempty record fields" test/textService.test.js
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 3f1c0700d2061d7e2303359ea64d78b3cf759164
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci
+      - run: npm test --workspace pollinations-mcp-core
+      - run: npx --no-install @biomejs/biome check packages/mcp/src/services/textService.js packages/mcp/test/textService.test.js
+      - run: git diff --exit-code
