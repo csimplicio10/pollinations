@@ -1,0 +1,46 @@
+name: POLLI-96 DNS root R2
+"on":
+  push:
+    branches: ["test/polli-96-dns-root-r2-20261212"]
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: e615a7247d20e5f0041ad1be818c01480c5345cf
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci --prefix apps/mcp/network
+      - run: npm test --prefix apps/mcp/network
+      - run: npm ci
+      - run: npx --no-install @biomejs/biome check apps/mcp/network/tools/dns.js apps/mcp/network/worker.test.js
+      - run: git diff --exit-code
+  public-dns:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: |
+          node --input-type=module <<'JS'
+          import assert from "node:assert/strict";
+          for (const [type,code] of [["NS",2],["SOA",6],["DNSKEY",48]]) {
+            const u=new URL("https://cloudflare-dns.com/dns-query");
+            u.search=new URLSearchParams({name:".",type});
+            const r=await fetch(u,{headers:{Accept:"application/dns-json"},signal:AbortSignal.timeout(10000)});
+            assert.equal(r.status,200);
+            const d=await r.json();
+            assert.equal(d.Status,0);
+            assert.ok(["","."].includes(d.Question[0].name));
+            assert.equal(d.Question[0].type,code);
+            assert.ok(d.Answer.some(a=>a.type===code&&["","."].includes(a.name)));
+            console.log(JSON.stringify({type,status:d.Status,question:d.Question[0],records:d.Answer.filter(a=>a.type===code).length}));
+          }
+          JS
