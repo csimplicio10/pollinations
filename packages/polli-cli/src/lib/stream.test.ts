@@ -149,3 +149,21 @@ it("does not use DONE to hide an unfinished preceding data field", async () => {
         "Stream interrupted before [DONE]",
     );
 });
+
+it("releases the response reader on completion, failure and early return", async () => {
+    const complete = new Response("data: [DONE]\n\n");
+    await streamSSE(complete).next();
+    expect(complete.body?.locked).toBe(false);
+
+    const invalid = new Response("data: invalid\n\n");
+    await expect(streamSSE(invalid).next()).rejects.toThrow("Invalid JSON");
+    expect(invalid.body?.locked).toBe(false);
+
+    const partial = new Response(
+        'data: {"choices":[{"delta":{"content":"ok"}}]}\n\n',
+    );
+    const stream = streamSSE(partial);
+    expect(await stream.next()).toEqual({ value: "ok", done: false });
+    await stream.return();
+    expect(partial.body?.locked).toBe(false);
+});
