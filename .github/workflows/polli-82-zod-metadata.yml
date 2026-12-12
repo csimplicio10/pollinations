@@ -1,0 +1,23 @@
+name: POLLI-82 compatible dependency metadata
+"on":
+  push:
+    branches: ["test/polli-82-zod-metadata-20261212"]
+permissions:
+  contents: read
+jobs:
+  metadata:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: cb98fd569e7faf81b1bd6d81b53363543bf4e1ce
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm view zod@3 version --json | tail -n 15
+      - run: npm view @cloudflare/vitest-plugin@latest version dependencies.zod --json
+      - run: npm view @tanstack/router-generator@latest version dependencies.zod --json
+      - run: npm view @tanstack/router-plugin@latest version dependencies.zod --json
+      - run: npm view zod@4.6.7 version dist.integrity --json
