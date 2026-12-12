@@ -1,0 +1,61 @@
+name: POLLI-97 historical earthquakes
+"on":
+  push:
+    branches: ["test/polli-97-earthquake-id-20261212"]
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: f44576882a6b0e14d13c3e61bed0f3f53ec0a468
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci --prefix apps/mcp/news
+      - working-directory: apps/mcp/news
+        run: node --test --test-name-pattern="longer historical catalogue identifiers" worker.test.js
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 0abcde77f6a88621485e486a57d29d07244d9b78
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci --prefix apps/mcp/news
+      - run: npm test --prefix apps/mcp/news
+      - run: npm ci
+      - run: npx --no-install @biomejs/biome check apps/mcp/news/tools/earthquakes.js apps/mcp/news/worker.test.js
+      - run: git diff --exit-code
+  public-usgs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: |
+          node --input-type=module <<'JS'
+          import assert from "node:assert/strict";
+          for (const id of ["iscgemsup16957820","iscgemsup794653","iscgemsup786345"]) {
+            const u=new URL("https://earthquake.usgs.gov/fdsnws/event/1/query");
+            u.search=new URLSearchParams({format:"geojson",eventid:id});
+            const r=await fetch(u,{signal:AbortSignal.timeout(15000)});
+            assert.equal(r.status,200);
+            const d=await r.json();
+            assert.equal(d.type,"Feature");
+            assert.equal(d.id,id);
+            assert.equal(d.geometry.type,"Point");
+            assert.ok(Number.isFinite(d.properties.time));
+            assert.ok(!/^[a-z]{2}[a-z0-9]{6,12}$/.test(id));
+            console.log(JSON.stringify({id,returned:d.id,valid:true}));
+          }
+          JS
