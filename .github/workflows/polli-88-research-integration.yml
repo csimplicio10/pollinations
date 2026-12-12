@@ -1,0 +1,23 @@
+name: POLLI-88 Research integration
+"on":
+  push:
+    branches: ["test/polli-88-research-integration-20261212"]
+permissions:
+  contents: read
+jobs:
+  integrated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: fd19b7378339527adbde47fc02bcd653e41d64b3
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci --prefix apps/mcp/research
+      - run: npm test --prefix apps/mcp/research
+      - run: npm ci
+      - run: npx --no-install @biomejs/biome check apps/mcp/research/tools/{arxiv,crossref,rfc,europe-pmc}.js apps/mcp/research/worker.test.js
+      - run: git diff --exit-code
