@@ -1,0 +1,37 @@
+name: POLLI-93 Cargo features R2
+"on":
+  push:
+    branches: ["test/polli-93-cargo-features-r2-20261212"]
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 90984a8339f346f7e16318bcd89acf6fb78202c5
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci --prefix apps/mcp/packages
+      - run: npm test --prefix apps/mcp/packages
+      - run: npm ci
+      - run: npx --no-install @biomejs/biome check apps/mcp/packages/tools/packages.js apps/mcp/packages/worker.test.js
+      - run: git diff --exit-code
+  short-name:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: |
+          node --input-type=module <<'JS'
+          const r=await fetch("https://index.crates.io/3/s/syn",{signal:AbortSignal.timeout(5000)});
+          if(!r.ok)throw Error(String(r.status));
+          const records=(await r.text()).trim().split("\n").map(JSON.parse);
+          console.log(JSON.stringify({entries:records.length,overlaps:records.filter(e=>Object.keys(e.features2??{}).some(k=>Object.hasOwn(e.features??{},k))).length}));
+          JS
