@@ -7,7 +7,13 @@ export const textTools = [
         {
             text: z
                 .string()
-                .max(200000)
+                .max(400000)
+                .refine(
+                    (value) =>
+                        value.length <= 200000 ||
+                        (value.length <= 400000 && [...value].length <= 200000),
+                    "Text must contain at most 200,000 Unicode code points.",
+                )
                 .describe(
                     "Text to measure, at most 200,000 characters. An empty string is allowed.",
                 ),
