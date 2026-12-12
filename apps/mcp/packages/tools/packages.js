@@ -319,12 +319,9 @@ export async function lookup({ ecosystem, name, version }) {
                 ? "Crate version not found"
                 : "No non-yanked stable release; request an exact version",
         );
-    const features = { ...selected.features };
+    const features = new Map(Object.entries(selected.features ?? {}));
     for (const [name, values] of Object.entries(selected.features2 ?? {})) {
-        features[name] = [
-            ...(Object.hasOwn(features, name) ? features[name] : []),
-            ...values,
-        ];
+        features.set(name, [...(features.get(name) ?? []), ...values]);
     }
     return {
         ecosystem,
@@ -332,7 +329,7 @@ export async function lookup({ ecosystem, name, version }) {
         version: selected.vers,
         rustVersion: selected.rust_version,
         dependencies: selected.deps,
-        features,
+        features: Object.fromEntries(features),
         yanked: selected.yanked,
         registryUrl: `https://crates.io/crates/${encodeURIComponent(selected.name)}/${encodeURIComponent(selected.vers)}`,
     };
