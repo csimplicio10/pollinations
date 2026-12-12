@@ -1,0 +1,37 @@
+name: POLLI-86 arXiv revision regression
+"on":
+  push:
+    branches: ["test/polli-86-arxiv-version-20261212"]
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 3d6d6e942b8b41a7b16b8e03fc072737ed85f864
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci --prefix apps/mcp/research
+      - working-directory: apps/mcp/research
+        run: node --test --test-name-pattern="arXiv accepts old subject classes" worker.test.js
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 7c6bac205157085aa2638d81e4aa1962d38bde1d
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci --prefix apps/mcp/research
+      - run: npm test --prefix apps/mcp/research
+      - run: npm ci
+      - run: npx --no-install @biomejs/biome check apps/mcp/research/tools/arxiv.js apps/mcp/research/worker.test.js
+      - run: git diff --exit-code
