@@ -1,0 +1,67 @@
+name: POLLI-85 research regressions
+"on":
+  push:
+    branches: ["test/polli-85-research-batch-20261212"]
+permissions:
+  contents: read
+jobs:
+  rfc-baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: d41133b4c8fc81d62b16ddc278f940e3460e6d7d
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci --prefix apps/mcp/research
+      - working-directory: apps/mcp/research
+        run: node --test --test-name-pattern="RFC section truncation distinguishes" worker.test.js
+  rfc-candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 6a22ae55ec684f1c02df04402b6116479258765d
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci --prefix apps/mcp/research
+      - run: npm test --prefix apps/mcp/research
+      - run: npm ci
+      - run: npx --no-install @biomejs/biome check apps/mcp/research/tools/rfc.js apps/mcp/research/worker.test.js
+      - run: git diff --exit-code
+  entities-baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: bac0195cf1e3f0b42778a0d349606e67a46188b8
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci --prefix apps/mcp/research
+      - working-directory: apps/mcp/research
+        run: node --test --test-name-pattern="abstract entity decoding preserves" worker.test.js
+  entities-candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: a1cec9272215cda4f159ac1790648290c7f0a328
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci --prefix apps/mcp/research
+      - run: npm test --prefix apps/mcp/research
+      - run: npm ci
+      - run: npx --no-install @biomejs/biome check apps/mcp/research/tools/europe-pmc.js apps/mcp/research/worker.test.js
+      - run: git diff --exit-code
