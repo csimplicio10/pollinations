@@ -1,0 +1,42 @@
+name: POLLI-84 pending PR integration
+"on":
+  push:
+    branches: ["test/polli-84-integration-20261212"]
+permissions:
+  contents: read
+jobs:
+  calculators:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 1ec7aeb330f866b2fdd07661d2369dc1f4c6ee87
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci --prefix apps/mcp/calculators
+      - run: npm test --prefix apps/mcp/calculators
+      - working-directory: apps/mcp/calculators
+        run: npm audit --json
+      - run: npm ci
+      - run: npx --no-install @biomejs/biome check apps/mcp/calculators/tools/integer.js apps/mcp/calculators/tools/loan.js apps/mcp/calculators/tools/stats.js apps/mcp/calculators/tools/geo.js apps/mcp/calculators/tools/encoding.js apps/mcp/calculators/worker.test.js
+      - run: git diff --exit-code
+  sdk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: df8b656de976221125d0c42ad5f86af4c498c136
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci
+      - run: npm test --workspace @pollinations/sdk
+      - run: npm run typecheck --workspace @pollinations/sdk
+      - run: npm run build --workspace @pollinations/sdk
+      - run: npx --no-install @biomejs/biome check packages/sdk/src/client.ts packages/sdk/src/client.test.ts
+      - run: git diff --exit-code
