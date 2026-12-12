@@ -1,0 +1,60 @@
+name: POLLI-93 Cargo features
+"on":
+  push:
+    branches: ["test/polli-93-cargo-features-20261212"]
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 84b8746f9837458fb560b9372164bf71433b36e2
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci --prefix apps/mcp/packages
+      - working-directory: apps/mcp/packages
+        run: node --test --test-name-pattern="combines values for shared feature names" worker.test.js
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: f3f6909871ebf99a64865e85f0636671881e5975
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci --prefix apps/mcp/packages
+      - run: npm test --prefix apps/mcp/packages
+      - run: npm ci
+      - run: npx --no-install @biomejs/biome check apps/mcp/packages/tools/packages.js apps/mcp/packages/worker.test.js
+      - run: git diff --exit-code
+  registry-sample:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: |
+          node --input-type=module <<'JS'
+          let entries=0, overlaps=0, failed=0;
+          for (const name of ["serde","tokio","reqwest","clap","syn","axum","hyper","sqlx","bevy","polars","pyo3","tracing"]) {
+            try {
+              const r=await fetch("https://index.crates.io/"+name.slice(0,2)+"/"+name.slice(2,4)+"/"+name,{signal:AbortSignal.timeout(5000)});
+              if(!r.ok) throw Error(String(r.status));
+              for(const line of (await r.text()).trim().split("\n")) {
+                const e=JSON.parse(line); entries++;
+                const keys=Object.keys(e.features2??{}).filter(k=>Object.hasOwn(e.features??{},k));
+                if(keys.length){overlaps++;if(overlaps<=5) console.log(JSON.stringify({name,version:e.vers,keys}));}
+              }
+            } catch(e) { failed++; console.log(name,String(e)); }
+          }
+          console.log(JSON.stringify({entries,overlaps,failed}));
+          JS
