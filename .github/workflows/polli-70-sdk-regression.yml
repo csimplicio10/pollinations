@@ -1,0 +1,26 @@
+name: POLLI-71 SDK regression
+"on":
+  push:
+    branches: ["test/polli-70-sdk-device-deadline-20261212"]
+  pull_request:
+    branches: ["test/polli-71-sdk-base-20261212"]
+permissions:
+  contents: read
+jobs:
+  sdk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci
+      - run: npm test --workspace @pollinations/sdk
+      - run: npm run typecheck --workspace @pollinations/sdk
+      - run: npm run build --workspace @pollinations/sdk
+      - run: npx --no-install @biomejs/biome check packages/sdk/src/client.ts packages/sdk/src/client.test.ts
+      - run: git diff --exit-code -- packages/sdk/package.json packages/sdk/package-lock.json packages/sdk/CHANGELOG.md
+# Manual CI trigger
+
+# POLLI-73: retry after repository owner re-enabled Actions
