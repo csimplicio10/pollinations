@@ -1,0 +1,22 @@
+name: POLLI-101 MP4 R2
+"on":
+  push:
+    branches: ["test/polli-101-video-mime-r2-20261212"]
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: eade9401179b5cc8997bfc0639f7e00bd22f9211
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci
+      - run: npx --no-install vitest run --config shared/vitest.config.ts
+      - run: npx --no-install @biomejs/biome check shared/video-mime.ts shared/video-mime.test.ts shared/vitest.config.ts
+      - run: git diff --exit-code
