@@ -21,3 +21,4 @@ jobs:
       - run: npm run build --workspace @pollinations/sdk
       - run: npx --no-install @biomejs/biome check packages/sdk/src/client.ts packages/sdk/src/client.test.ts
       - run: git diff --exit-code -- packages/sdk/package.json packages/sdk/package-lock.json packages/sdk/CHANGELOG.md
+# Manual CI trigger
