@@ -3234,6 +3234,22 @@ test("transform_encoding accepts wrapped base64, reports non-UTF-8 bytes and dec
         assert.equal((await decode(text, "html")).output, text, text);
 });
 
+test("text stats applies its character limit to Unicode code points", async (t) => {
+    const client = await clientFor(t);
+    const text = "🌸".repeat(200000);
+    const result = await call(client, "text_stats", { text });
+    assert.equal(result.characters, 200000);
+    assert.equal(
+        (
+            await client.callTool({
+                name: "text_stats",
+                arguments: { text: text + "a" },
+            })
+        ).isError,
+        true,
+    );
+});
+
 test("text stats counts characters, words, lines and sentences", async (t) => {
     const client = await clientFor(t);
     assert.deepEqual(
