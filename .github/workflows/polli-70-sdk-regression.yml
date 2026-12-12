@@ -22,3 +22,5 @@ jobs:
       - run: npx --no-install @biomejs/biome check packages/sdk/src/client.ts packages/sdk/src/client.test.ts
       - run: git diff --exit-code -- packages/sdk/package.json packages/sdk/package-lock.json packages/sdk/CHANGELOG.md
 # Manual CI trigger
+
+# POLLI-73: retry after repository owner re-enabled Actions
