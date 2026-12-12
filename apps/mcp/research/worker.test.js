@@ -525,6 +525,11 @@ test("arXiv accepts old subject classes with uppercase and dots", async (t) => {
     assert.notEqual(result.isError, true, JSON.stringify(result));
     assert.equal(value(result).id, "math.GT/0309136");
     assert.equal(value(result).version, 2);
+    assert.equal(value(result).url, "https://arxiv.org/abs/math.GT/0309136v2");
+    assert.equal(
+        value(result).pdf_url,
+        "https://arxiv.org/pdf/math.GT/0309136v2",
+    );
 });
 
 test("arXiv error entries pass on arXiv's message", async (t) => {
@@ -1715,4 +1720,42 @@ test("abstract entity decoding preserves unknown names from Object.prototype", (
         "A &constructor; & &unknown; B",
     );
     assert.equal(abstractToText("&#65; &#x42; &lt;"), "A B <");
+});
+
+test("CrossRef does not mistake DOI registration for publication", async (t) => {
+    const items = [
+        {
+            DOI: "10.1000/unknown",
+            created: { "date-parts": [[2026, 12, 1]] },
+        },
+        {
+            DOI: "10.1000/issued",
+            issued: { "date-parts": [[1984]] },
+            created: { "date-parts": [[2026]] },
+        },
+        {
+            DOI: "10.1000/published",
+            published: { "date-parts": [[2020, 1, 2]] },
+            created: { "date-parts": [[2026]] },
+        },
+    ];
+    mock.method(globalThis, "fetch", async (input) => {
+        const url = new URL(input);
+        if (url.pathname === "/works") {
+            return Response.json({ message: { items } });
+        }
+        return Response.json({ message: items[0] });
+    });
+    const c = await client(t);
+    const search = await call(c, "crossref_search", { query: "dates" });
+    assert.notEqual(search.isError, true, JSON.stringify(search));
+    assert.deepEqual(
+        value(search).works.map((work) => work.published),
+        [null, "1984", "2020-01-02"],
+    );
+    const detail = await call(c, "crossref_work", {
+        doi: "10.1000/unknown",
+    });
+    assert.notEqual(detail.isError, true, JSON.stringify(detail));
+    assert.equal(value(detail).work.published, null);
 });
