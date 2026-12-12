@@ -1,0 +1,59 @@
+name: POLLI-82 independent Zod compatibility
+"on":
+  push:
+    branches: ["test/polli-82-zod-validation-20261212"]
+permissions:
+  contents: read
+jobs:
+  cloudflare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: cb98fd569e7faf81b1bd6d81b53363543bf4e1ce
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const p = JSON.parse(fs.readFileSync('package.json','utf8'));
+          p.overrides['@cloudflare/vitest-plugin'] = {zod:'4.6.7'};
+          fs.writeFileSync('package.json',JSON.stringify(p,null,4)+'\n');
+          JS
+          npm install --package-lock-only --ignore-scripts --no-audit
+          git diff --stat
+          git diff -- package.json package-lock.json
+      - run: npm ci
+      - run: npm ls zod --all
+      - run: npm audit --json
+        continue-on-error: true
+      - run: npm test --workspace pollinations-gen -- test/image/replicateClient.test.ts
+        env:
+          TEST_VCR_MODE: replay
+      - run: npm run typecheck --workspace pollinations-gen
+  tanstack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: cb98fd569e7faf81b1bd6d81b53363543bf4e1ce
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --workspace pollinations-enter --save-dev @tanstack/router-plugin@1.170.1
+          git diff --stat
+          git diff -- enter.pollinations.ai/package.json package-lock.json
+      - run: npm ci
+      - run: npm ls zod --all
+      - run: npm audit --json
+        continue-on-error: true
+      - run: npm run build:frontend --workspace pollinations-enter
+      - run: npm exec --workspace pollinations-enter -- vitest run test/outage.unit.test.tsx test/last-events.unit.test.tsx
+        env:
+          TEST_VCR_MODE: replay
