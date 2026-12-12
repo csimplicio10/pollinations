@@ -1,0 +1,63 @@
+name: POLLI-94 legacy DOI
+"on":
+  push:
+    branches: ["test/polli-94-legacy-doi-20261212"]
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: e5bd58aba7398d355e0d720be922ac92b6c0f758
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci --prefix apps/mcp/research
+      - working-directory: apps/mcp/research
+        run: node --test --test-name-pattern="legacy publisher DOIs" worker.test.js
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 7997aed22f03655cc898e3a190c4b450eb32a903
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci --prefix apps/mcp/research
+      - run: npm test --prefix apps/mcp/research
+      - run: npm ci
+      - run: npx --no-install @biomejs/biome check apps/mcp/research/tools/europe-pmc.js apps/mcp/research/worker.test.js
+      - run: git diff --exit-code
+  public-catalogue:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: |
+          node --input-type=module <<'JS'
+          import assert from "node:assert/strict";
+          for(const [doi,pmid] of [
+            ["10.1002/(sici)1522-2683(20000301)21:5<889::aid-elps889>3.0.co;2-u","10768773"],
+            ["10.1002/(sici)1096-8652(200004)63:4<223::aid-ajh10>3.0.co;2-b","10706767"],
+            ["10.1002/1097-0142(19850101)55:1<206::aid-cncr2820550133>3.0.co;2-i","3965083"]
+          ]){
+            const u=new URL("https://www.ebi.ac.uk/europepmc/webservices/rest/search");
+            u.search=new URLSearchParams({query:'DOI:"'+doi+'"',format:"json",resultType:"core",pageSize:"1"});
+            const r=await fetch(u,{signal:AbortSignal.timeout(15000)});
+            assert.equal(r.status,200);
+            const data=await r.json();
+            const entry=data.resultList?.result?.[0];
+            console.log(JSON.stringify({doi,hitCount:data.hitCount,returnedId:entry?.id,returnedDoi:entry?.doi}));
+            assert.equal(entry?.id,pmid);
+            assert.equal(entry?.doi?.toLowerCase(),doi.toLowerCase());
+          }
+          JS
