@@ -1,0 +1,37 @@
+name: POLLI-92 News endtime
+"on":
+  push:
+    branches: ["test/polli-92-news-endtime-20261212"]
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 58fe97a1a13e67207db77c6c03ba17b5e27b58cd
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci --prefix apps/mcp/news
+      - working-directory: apps/mcp/news
+        run: node --test --test-name-pattern="excludes midnight" worker.test.js
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 6d00f0cce8efdfa2c2a9512fc61ee639a4a560c3
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci --prefix apps/mcp/news
+      - run: npm test --prefix apps/mcp/news
+      - run: npm ci
+      - run: npx --no-install @biomejs/biome check apps/mcp/news/tools/earthquakes.js apps/mcp/news/worker.test.js
+      - run: git diff --exit-code
