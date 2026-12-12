@@ -1,0 +1,37 @@
+name: POLLI-89 SDK HTTP date
+"on":
+  push:
+    branches: ["test/polli-89-sdk-http-date-20261212"]
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 0483907ebe6c76910a7734e780a389e7377dbbb1
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci
+      - run: npm test --workspace @pollinations/sdk -- src/error-response.test.ts -t "resolves obsolete two-digit years"
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ca6b4c45125f9d4ca90bf407f9b84ffb0c6532b5
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci
+      - run: npm test --workspace @pollinations/sdk
+      - run: npm run typecheck --workspace @pollinations/sdk
+      - run: npm run build --workspace @pollinations/sdk
+      - run: npx --no-install @biomejs/biome check packages/sdk/src/error-response.ts packages/sdk/src/error-response.test.ts
+      - run: git diff --exit-code
