@@ -1,0 +1,36 @@
+name: POLLI-75 exact power boundary
+"on":
+  push:
+    branches: ["test/polli-75-integer-cap-20261212"]
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 1568ad06efb204e3d2bc14d8a7494277d8845c15
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci --prefix apps/mcp/calculators
+      - working-directory: apps/mcp/calculators
+        run: node --test --test-name-pattern="integer_math checks exact digit cap|integer_math still rejects exact powers" worker.test.js
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 0d1eaa4706c27fda99bf06e89af97cbd632650ea
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci --prefix apps/mcp/calculators
+      - run: npm test --prefix apps/mcp/calculators
+      - run: npm ci
+      - run: npx --no-install @biomejs/biome check apps/mcp/calculators/tools/integer.js apps/mcp/calculators/worker.test.js
