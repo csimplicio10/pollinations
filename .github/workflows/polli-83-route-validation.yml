@@ -1,0 +1,57 @@
+name: POLLI-83 route regeneration validation
+"on":
+  push:
+    branches: ["test/polli-83-zod-route-validation-20261212"]
+permissions:
+  contents: read
+jobs:
+  tanstack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: bfe70fe7f6a0bc44dacd775eb34c835a7c2fa112
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci
+      - run: npm ls zod --all
+      - run: |
+          npm audit --json > /tmp/audit.json || true
+          node -e 'const a=require("/tmp/audit.json"); console.log(JSON.stringify(a.metadata.vulnerabilities)); if(a.metadata.vulnerabilities.total !== 2) process.exit(1)'
+      - run: npm run build:frontend --workspace pollinations-enter
+      - run: npm exec --workspace pollinations-enter -- vitest run test/outage.unit.test.tsx test/last-events.unit.test.tsx
+        env:
+          TEST_VCR_MODE: replay
+      - run: npm test --workspace pollinations-gen -- test/image/replicateClient.test.ts
+        env:
+          TEST_VCR_MODE: replay
+      - run: npm run typecheck --workspace pollinations-gen
+      - run: git diff --exit-code
+  combined:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: f26dfb44d7b7bedf36d6be8ae50db8bdef310381
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci
+      - run: npm ls zod --all
+      - run: |
+          npm audit --json > /tmp/audit.json || true
+          node -e 'const a=require("/tmp/audit.json"); console.log(JSON.stringify(a.metadata.vulnerabilities)); if(a.metadata.vulnerabilities.total !== 0) process.exit(1)'
+      - run: npm run build:frontend --workspace pollinations-enter
+      - run: npm exec --workspace pollinations-enter -- vitest run test/outage.unit.test.tsx test/last-events.unit.test.tsx
+        env:
+          TEST_VCR_MODE: replay
+      - run: npm test --workspace pollinations-gen -- test/image/replicateClient.test.ts
+        env:
+          TEST_VCR_MODE: replay
+      - run: npm run typecheck --workspace pollinations-gen
+      - run: git diff --exit-code
