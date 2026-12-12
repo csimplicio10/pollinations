@@ -122,5 +122,6 @@ export async function* sseEvents(
         }
     } finally {
         await reader.cancel().catch(() => undefined);
+        reader.releaseLock();
     }
 }
