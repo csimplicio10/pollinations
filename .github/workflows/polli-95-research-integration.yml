@@ -1,0 +1,23 @@
+name: POLLI-95 Research integration
+"on":
+  push:
+    branches: ["test/polli-95-research-integration-20261212"]
+permissions:
+  contents: read
+jobs:
+  combined:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: f5f6ce23f042fe14cf6d12438922ac21d833f301
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci --prefix apps/mcp/research
+      - run: npm test --prefix apps/mcp/research
+      - run: npm ci
+      - run: npx --no-install @biomejs/biome check apps/mcp/research/tools/europe-pmc.js apps/mcp/research/tools/arxiv.js apps/mcp/research/tools/crossref.js apps/mcp/research/tools/worldbank.js apps/mcp/research/tools/rfc.js apps/mcp/research/worker.test.js
+      - run: git diff --exit-code
