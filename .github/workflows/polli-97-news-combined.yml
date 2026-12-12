@@ -1,0 +1,23 @@
+name: POLLI-97 News integration
+"on":
+  push:
+    branches: ["test/polli-97-news-combined-20261212"]
+permissions:
+  contents: read
+jobs:
+  combined:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: e218e6d92857d285b96e2c3defd615652c6c249a
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci --prefix apps/mcp/news
+      - run: npm test --prefix apps/mcp/news
+      - run: npm ci
+      - run: npx --no-install @biomejs/biome check apps/mcp/news/tools/earthquakes.js apps/mcp/news/worker.test.js
+      - run: git diff --exit-code
