@@ -1,0 +1,24 @@
+name: POLLI-92 dependency audit
+"on":
+  push:
+    branches: ["test/polli-92-npm-audit-20261212"]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: cb98fd569e7faf81b1bd6d81b53363543bf4e1ce
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: |
+          npm audit --package-lock-only --json > /tmp/polli-audit.json || true
+          node -e 'const a=require("/tmp/polli-audit.json"); if (!a.vulnerabilities) throw Error(JSON.stringify(a)); console.log(JSON.stringify(a,null,2))'
+          npm audit --package-lock-only --omit=dev --json > /tmp/polli-prod.json || true
+          node -e 'const a=require("/tmp/polli-prod.json"); if (!a.vulnerabilities) throw Error(JSON.stringify(a)); console.log("PRODUCTION",JSON.stringify(a,null,2))'
+      - run: git diff --exit-code
