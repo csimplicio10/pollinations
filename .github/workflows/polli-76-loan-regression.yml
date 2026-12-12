@@ -1,0 +1,36 @@
+name: POLLI-76 loan numeric regression
+"on":
+  push:
+    branches: ["test/polli-76-loan-underflow-20261212"]
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 9aed13415d04c267094e558daaffa248ed6eebd1
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci --prefix apps/mcp/calculators
+      - working-directory: apps/mcp/calculators
+        run: node --test --test-name-pattern="loan payment preserves principal" worker.test.js
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 66548d4f92f705f49d6023614c382ccb94851660
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci --prefix apps/mcp/calculators
+      - run: npm test --prefix apps/mcp/calculators
+      - run: npm ci
+      - run: npx --no-install @biomejs/biome check apps/mcp/calculators/tools/loan.js apps/mcp/calculators/worker.test.js
