@@ -1,0 +1,27 @@
+name: POLLI-82 minimal Cloudflare Zod validation
+"on":
+  push:
+    branches: ["test/polli-82-cloudflare-scoped-20261212"]
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ca1cd8be8c28874fc07c6ff763c57595e0c0673e
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci
+      - run: npm ls zod --all
+      - run: npm audit --json
+        continue-on-error: true
+      - run: npm test --workspace pollinations-gen -- test/image/replicateClient.test.ts
+        env:
+          TEST_VCR_MODE: replay
+      - run: npm run typecheck --workspace pollinations-gen
+      - run: git diff --exit-code
