@@ -1708,3 +1708,11 @@ test("RFC section truncation distinguishes exact boundaries from omitted lines",
         assert.equal(result.truncated, true);
     }
 });
+
+test("abstract entity decoding preserves unknown names from Object.prototype", () => {
+    assert.equal(
+        abstractToText("<p>A &constructor; &amp; &unknown; B</p>"),
+        "A &constructor; & &unknown; B",
+    );
+    assert.equal(abstractToText("&#65; &#x42; &lt;"), "A B <");
+});
