@@ -229,6 +229,58 @@ describe("account hooks", () => {
         },
     );
 
+    it("recovers after consecutive transient account failures without logging out", async () => {
+        vi.useFakeTimers();
+        const logout = vi.fn();
+        const fetchMock = vi
+            .spyOn(globalThis, "fetch")
+            .mockResolvedValueOnce(jsonResponse({}, { status: 503 }))
+            .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+            .mockResolvedValueOnce(jsonResponse({}, { status: 502 }))
+            .mockResolvedValueOnce(jsonResponse({ pollenBudget: 5 }));
+        let key: UseAccountKeyValue | null = null;
+        function Probe() {
+            key = useAccountKey();
+            return null;
+        }
+        let renderer: ReactTestRenderer | undefined;
+        try {
+            await act(async () => {
+                renderer = create(
+                    <AuthContext.Provider value={authValue({ logout })}>
+                        <Probe />
+                    </AuthContext.Provider>,
+                );
+            });
+            await waitFor(() => !!key?.error);
+            for (const [index, status] of [503, 0, 502].entries()) {
+                const current = read<UseAccountKeyValue>(key);
+                expect(isOutageError(current.error)).toBe(true);
+                expect((current.error as PollinationsError).status).toBe(status);
+                expect(current.data).toBeNull();
+                expect(fetchMock).toHaveBeenCalledTimes(index + 1);
+                await act(async () => {
+                    await vi.advanceTimersByTimeAsync(29_999);
+                });
+                expect(fetchMock).toHaveBeenCalledTimes(index + 1);
+                await act(async () => {
+                    await vi.advanceTimersByTimeAsync(1);
+                });
+            }
+            await waitFor(() => key?.data?.pollenBudget === 5);
+            expect(read<UseAccountKeyValue>(key).error).toBeNull();
+            expect(read<UseAccountKeyValue>(key).isLoading).toBe(false);
+            expect(logout).not.toHaveBeenCalled();
+            await act(async () => {
+                await vi.advanceTimersByTimeAsync(60_000);
+            });
+            expect(fetchMock).toHaveBeenCalledTimes(4);
+        } finally {
+            await act(async () => renderer?.unmount());
+            vi.useRealTimers();
+        }
+    });
+
     it("keeps a 403 as a plain error without retrying", async () => {
         vi.useFakeTimers();
         const fetchMock = vi
