@@ -1,0 +1,35 @@
+name: POLLI-105H chat save boundary
+"on":
+  push:
+    branches: ["test/polli-105h-chat-save-boundary-20261213"]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 7ea871f74ad63620d85914a2f27a34cfbdb9fc86
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci
+      - name: Prove baseline failure
+        run: |
+          cp packages/polli-cli/src/commands/gen/chat.ts "$RUNNER_TEMP/candidate-chat.ts"
+          git show 8e2569db88d2a7227488dfa085304a14f930197b:packages/polli-cli/src/commands/gen/chat.ts > packages/polli-cli/src/commands/gen/chat.ts
+          set +e
+          npm test --workspace @pollinations/cli -- src/commands/gen/chat.test.ts -t "only treats /save as a standalone slash command" > "$RUNNER_TEMP/baseline.log" 2>&1
+          status=$?
+          set -e
+          cat "$RUNNER_TEMP/baseline.log"
+          cp "$RUNNER_TEMP/candidate-chat.ts" packages/polli-cli/src/commands/gen/chat.ts
+          test "$status" -ne 0
+          grep -E "expected.*(called|1 times)|toHaveBeenCalledTimes" "$RUNNER_TEMP/baseline.log"
+      - run: npm test --workspace @pollinations/cli
+      - run: npm exec --workspace @pollinations/cli -- tsc --noEmit
+      - run: npx --no-install @biomejs/biome check packages/polli-cli/src/commands/gen/chat.ts packages/polli-cli/src/commands/gen/chat.test.ts
+      - run: git diff --exit-code
