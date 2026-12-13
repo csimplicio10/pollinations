@@ -1,0 +1,37 @@
+name: POLLI-105N stdin error regression
+"on":
+  push:
+    branches: ["test/polli-105n-stdin-error-20261213"]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: f617f7c506a321eef15880e304b3c14ea494b840
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci
+      - run: npm ci --prefix packages/polli-cli
+      - name: Prove baseline failure
+        run: |
+          cp packages/polli-cli/src/lib/stdin.ts "$RUNNER_TEMP/candidate-stdin.ts"
+          git show c66eae9e8d2f2b0849cd11a5dbdce03d17ce6a5e:packages/polli-cli/src/lib/stdin.ts > packages/polli-cli/src/lib/stdin.ts
+          set +e
+          npm test --prefix packages/polli-cli -- src/lib/stdin.test.ts -t "clears the optional stdin timer when reading fails" > "$RUNNER_TEMP/baseline.log" 2>&1
+          status=$?
+          set -e
+          cat "$RUNNER_TEMP/baseline.log"
+          cp "$RUNNER_TEMP/candidate-stdin.ts" packages/polli-cli/src/lib/stdin.ts
+          test "$status" -ne 0
+          grep -F "expected 1 to be +0" "$RUNNER_TEMP/baseline.log"
+      - run: npm test --prefix packages/polli-cli
+      - run: npm exec --prefix packages/polli-cli -- tsc --noEmit -p packages/polli-cli/tsconfig.json
+      - run: npx --no-install @biomejs/biome check packages/polli-cli/src/lib/stdin.ts packages/polli-cli/src/lib/stdin.test.ts
+      - run: git diff --exit-code
