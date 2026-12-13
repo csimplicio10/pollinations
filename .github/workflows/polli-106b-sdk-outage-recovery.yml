@@ -1,0 +1,23 @@
+name: POLLI-106B outage recovery audit
+"on":
+  push:
+    branches: ["test/polli-106b-sdk-outage-recovery-20261213"]
+permissions:
+  contents: read
+jobs:
+  sdk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 104384d387949d171489d8adb16c28cd8ca54713
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci
+      - run: npm test --workspace @pollinations/sdk
+      - run: npm run typecheck --workspace @pollinations/sdk
+      - run: npm run build --workspace @pollinations/sdk
+      - run: git diff --exit-code
