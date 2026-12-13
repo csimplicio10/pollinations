@@ -1,0 +1,52 @@
+name: POLLI-105E Research reconciliation
+"on":
+  push:
+    branches: ["test/polli-105e-research-reconcile-20261213"]
+permissions:
+  contents: read
+jobs:
+  doi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: fee676b623b341fa0445533769c8cc6d75f1a185
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci
+      - run: npm ci --prefix apps/mcp/research
+      - run: npm test --prefix apps/mcp/research
+      - run: npx --no-install @biomejs/biome check apps/mcp/research/tools/europe-pmc.js apps/mcp/research/worker.test.js
+  worldbank:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: b621c4206e7645aa5997aa8ce9af319cdbecc2ea
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci
+      - run: npm ci --prefix apps/mcp/research
+      - run: npm test --prefix apps/mcp/research
+      - run: npx --no-install @biomejs/biome check apps/mcp/research/tools/worldbank.js apps/mcp/research/worker.test.js
+  entity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: c91482f91529b1d56e8f423f0f59fd8b68da5107
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci
+      - run: npm ci --prefix apps/mcp/research
+      - run: npm test --prefix apps/mcp/research
+      - run: npx --no-install @biomejs/biome check apps/mcp/research/tools/europe-pmc.js apps/mcp/research/worker.test.js
