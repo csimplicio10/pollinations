@@ -1,0 +1,21 @@
+name: POLLI-105C SDK regression
+"on":
+  push:
+    branches: ["test/polli-105c-sdk-device-token-20261213"]
+permissions:
+  contents: read
+jobs:
+  sdk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci
+      - run: npm test --workspace @pollinations/sdk
+      - run: npm run typecheck --workspace @pollinations/sdk
+      - run: npm run build --workspace @pollinations/sdk
+      - run: npx --no-install @biomejs/biome check packages/sdk/src/client.ts packages/sdk/src/client.test.ts
+      - run: git diff --exit-code -- packages/sdk/package.json packages/sdk/package-lock.json packages/sdk/CHANGELOG.md
