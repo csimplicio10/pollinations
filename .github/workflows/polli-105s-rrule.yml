@@ -1,0 +1,37 @@
+name: POLLI-105S weekly recurrence
+"on":
+  push:
+    branches: ["test/polli-105s-rrule-skipped-weekday-20261213"]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 114d55c327af66baf631a2b9843668760e1414cd
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci
+      - run: npm ci --prefix apps/mcp/calculators
+      - name: Reproduce baseline
+        run: |
+          cp apps/mcp/calculators/tools/rrule.js "$RUNNER_TEMP/rrule-candidate.js"
+          git show 1923a93849875c97aa720edfbb128b94ddd4f016:apps/mcp/calculators/tools/rrule.js > apps/mcp/calculators/tools/rrule.js
+          set +e
+          node --test --test-name-pattern="does not move a weekly occurrence" apps/mcp/calculators/worker.test.js > "$RUNNER_TEMP/baseline.log" 2>&1
+          status=$?
+          set -e
+          cat "$RUNNER_TEMP/baseline.log"
+          cp "$RUNNER_TEMP/rrule-candidate.js" apps/mcp/calculators/tools/rrule.js
+          test "$status" -ne 0
+          grep -F '2011-12-30T19:00:00Z' "$RUNNER_TEMP/baseline.log"
+          grep -F 'ERR_ASSERTION' "$RUNNER_TEMP/baseline.log"
+      - run: npm test --prefix apps/mcp/calculators
+      - run: npx --no-install @biomejs/biome check apps/mcp/calculators/tools/rrule.js apps/mcp/calculators/worker.test.js
+      - run: git diff --exit-code
