@@ -1,0 +1,23 @@
+name: POLLI-105K DOI reconciliation
+"on":
+  push:
+    branches: ["test/polli-105k-doi-reconcile-20261213"]
+permissions:
+  contents: read
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: af3544f8d0c96c0f4cbb335d015e0220079484f5
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci
+      - run: npm ci --prefix apps/mcp/research
+      - run: npm test --prefix apps/mcp/research
+      - run: npx --no-install @biomejs/biome check apps/mcp/research/tools/europe-pmc.js apps/mcp/research/worker.test.js
+      - run: git diff --exit-code
