@@ -14,13 +14,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - id: '22960'
-            package: sdk
-            sha: a7b2343c9bf582fab0c65cfbe0d2fdcf58c21f9f
-            files: packages/sdk/src/client.ts packages/sdk/src/responses.test.ts
           - id: '22919'
             package: mcp
-            sha: 5512af6524477293bdeb2f5500128a9c5fc02c03
+            sha: a5db0e915040c2bed9da5080335e44d2eff329b9
             files: packages/mcp/src/services/audioService.js packages/mcp/test/audioService.test.js
           - id: '22419'
             package: mcp
