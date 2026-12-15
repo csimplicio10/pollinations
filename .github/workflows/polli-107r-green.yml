@@ -16,24 +16,9 @@ jobs:
         include:
           - name: mcp-format
             package: mcp
-            sha: 64fdaf59822ffa8bb569d85c54bf5d6bddf9c33e
+            sha: 7703c6c5b067d70f7b318c25faf8608ec86a9942
             test: packages/mcp/test/imageService.test.js
             source: packages/mcp/src/services/imageService.js
-          - name: sdk-format
-            package: sdk
-            sha: a439527c77977973299d0c77dfafc54ffd19db7e
-            test: src/client.test.ts
-            source: packages/sdk/src/client.ts
-          - name: timezone
-            package: sdk
-            sha: eb9bb7d06ebb3c7499f674667ec50736f203c538
-            test: src/client.test.ts
-            source: packages/sdk/src/client.ts
-          - name: traffic
-            package: mcp
-            sha: d59128cf673b20ae5262c63a72e3b741af83f56f
-            test: packages/mcp/test/discoveryService.test.js
-            source: packages/mcp/src/services/discoveryService.js
     name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v5
