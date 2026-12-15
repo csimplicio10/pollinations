@@ -1,0 +1,75 @@
+name: POLLI 107Q RED
+on:
+  push:
+    branches: [polli-lab/107q-red]
+    paths: ['.github/workflows/polli-107q-red.yml']
+permissions:
+  contents: read
+jobs:
+  reproduce:
+    if: github.repository == 'csimplicio10/pollinations'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: usage
+            package: sdk
+            sha: a19a388323377b36d24c7115ec1303bacba85b8d
+            test: src/client.test.ts
+          - name: categories
+            package: sdk
+            sha: db99b0626f522a4d57827d3d16680e7bdba63250
+            test: src/client.test.ts
+          - name: metadata
+            package: sdk
+            sha: c115e856d1b3eb4d4e2f646e451adb1bf82441c1
+            test: src/client.test.ts
+          - name: health
+            package: mcp
+            sha: 5201aca977001c3292122cc37031219fd8673dec
+            test: packages/mcp/test/discoveryService.test.js
+          - name: pagination
+            package: mcp
+            sha: a563655a19143009b16fed0915b9d4fc2668e13d
+            test: packages/mcp/test/accountService.test.js
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ matrix.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24.11.1'
+      - name: Verify candidate SHA
+        env:
+          EXPECTED: ${{ matrix.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED"
+      - if: matrix.package == 'sdk'
+        run: npm ci --workspace packages/sdk --include-workspace-root=false --ignore-scripts --no-audit --no-fund
+      - if: matrix.package == 'mcp'
+        run: npm ci --prefix packages/mcp --ignore-scripts --no-audit --no-fund
+      - name: Require expected regression failure
+        env:
+          TEST: ${{ matrix.test }}
+          PACKAGE: ${{ matrix.package }}
+          NO_COLOR: '1'
+          FORCE_COLOR: '0'
+        run: |
+          set +e
+          if [ "$PACKAGE" = sdk ]; then
+            npm test --prefix packages/sdk -- "$TEST" > /tmp/red.log 2>&1
+          else
+            node --test "$TEST" > /tmp/red.log 2>&1
+          fi
+          status=$?
+          set -e
+          cat /tmp/red.log
+          test "$status" = 1
+          if [ "$PACKAGE" = sdk ]; then
+            grep -E 'Tests +1 failed' /tmp/red.log
+          else
+            grep -E 'fail 1$' /tmp/red.log
+          fi
