@@ -1,0 +1,128 @@
+name: POLLI 107U merge validation
+on:
+  push:
+    branches: [polli-lab/107u-merge-validation]
+    paths: ['.github/workflows/polli-107u-merge-validation.yml']
+permissions:
+  contents: read
+jobs:
+  validate:
+    if: github.repository == 'csimplicio10/pollinations'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix:
+        include:
+          - id: '23023'
+            sha: a5e37bfa065e01504182f7306b86e458cec02402
+            package: dual
+            files: packages/mcp/src/services/model3dService.js packages/mcp/test/imageService.test.js packages/sdk/src/client.test.ts packages/sdk/src/client.ts packages/sdk/src/types.ts
+          - id: '23013'
+            sha: 3153653a58b9a8f5d7295710c30e978d96a0fc8e
+            package: sdk
+            files: packages/sdk/src/client.test.ts packages/sdk/src/client.ts packages/sdk/src/types.ts
+          - id: '23012'
+            sha: bc9dcacdb9ad12afa272f0213c62ff32d215868c
+            package: sdk
+            files: packages/sdk/src/client.test.ts packages/sdk/src/client.ts packages/sdk/src/types.ts
+          - id: '23011'
+            sha: 01c6690ba82e4692a73928b283cc743829afc163
+            package: sdk
+            files: packages/sdk/src/client.test.ts packages/sdk/src/client.ts packages/sdk/src/helpers.ts packages/sdk/src/index.ts packages/sdk/src/types.ts
+          - id: '23009'
+            sha: d9846013a491f5ff3c792c7fff58b863c639f5d5
+            package: sdk
+            files: packages/sdk/src/client.test.ts packages/sdk/src/client.ts packages/sdk/src/types.ts
+          - id: '22999'
+            sha: 4cf82518962c696724ea55429b749afc1bda721f
+            package: mcp
+            files: packages/mcp/src/services/imageService.js packages/mcp/test/imageService.test.js
+          - id: '22997'
+            sha: 42ec2ca04b4a3276c30b890aa003c45b8393bfa9
+            package: mcp
+            files: packages/mcp/src/services/discoveryService.js packages/mcp/test/discoveryService.test.js
+          - id: '22996'
+            sha: 4eb748990049ffc99e363d2331d7471c8d920cff
+            package: sdk
+            files: packages/sdk/src/client.test.ts packages/sdk/src/client.ts packages/sdk/src/types.ts
+          - id: '22995'
+            sha: e7408e3bc3806d7cfce3b3e4bd9e3cba50a7d2db
+            package: sdk
+            files: packages/sdk/src/client.test.ts packages/sdk/src/client.ts packages/sdk/src/types.ts
+          - id: '22985'
+            sha: 18862db038fa704d430c251f23e9b00d31abbe84
+            package: mcp
+            files: packages/mcp/src/services/discoveryService.js packages/mcp/test/discoveryService.test.js
+          - id: '22984'
+            sha: 44d7fcce736f731c7cf0a3ce497a4a00aef93eb5
+            package: sdk
+            files: packages/sdk/src/client.test.ts packages/sdk/src/client.ts packages/sdk/src/types.ts
+          - id: '22983'
+            sha: aeb34ea83fc0c42406d2bf43f1e3709582a5c0a5
+            package: sdk
+            files: packages/sdk/src/client.test.ts packages/sdk/src/client.ts packages/sdk/src/types.ts
+          - id: '22982'
+            sha: 1a196b0c1cfff8178a93b6df810e0b5788fd39ef
+            package: sdk
+            files: packages/sdk/src/client.test.ts packages/sdk/src/client.ts packages/sdk/src/types.ts
+          - id: '22972'
+            sha: 6561d2bea43d518e532cdd66328aed0460bd90ec
+            package: mcp
+            files: packages/mcp/src/services/textService.js packages/mcp/test/textService.test.js
+          - id: '22971'
+            sha: 1ec691bece57a9d4e4fbc6843eaf52cbb3a65012
+            package: mcp
+            files: packages/mcp/src/services/audioService.js packages/mcp/test/audioService.test.js
+          - id: '22950'
+            sha: c91e88228cd2d1ea33864c1007c43685a5489a9c
+            package: mcp
+            files: packages/mcp/src/services/discoveryService.js packages/mcp/test/discoveryService.test.js
+          - id: '22949'
+            sha: 07b9ada0a9c4202c14afd7bc3ba83944d8af9516
+            package: mcp
+            files: packages/mcp/src/services/audioService.js packages/mcp/test/audioService.test.js
+          - id: '23010'
+            sha: 0d249a5a10208aa5df9bcf62dc979636b3c00558
+            package: sdk
+            files: packages/sdk/src/client.ts packages/sdk/src/types.ts packages/sdk/src/client.test.ts
+    name: merge-${{ matrix.id }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ matrix.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24.11.1'
+      - name: Verify exact candidate and pinned main parent
+        env:
+          SHA: ${{ matrix.sha }}
+          MAIN: 69b4819b1f488576234869b25433d35b26a28dd6
+          FILES: ${{ matrix.files }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$SHA"
+          test "$(git rev-parse HEAD^2)" = "$MAIN"
+          git diff --check "$MAIN" HEAD
+          git diff --stat "$MAIN" HEAD
+      - name: SDK tests and typecheck
+        if: contains(fromJSON('["sdk","dual"]'), matrix.package)
+        run: |
+          npm ci --workspace packages/sdk --include-workspace-root=false --ignore-scripts --no-audit --no-fund
+          npm test --prefix packages/sdk
+          npm run typecheck --prefix packages/sdk
+      - name: MCP tests and HTTP integration
+        if: contains(fromJSON('["mcp","dual"]'), matrix.package)
+        run: |
+          npm ci --prefix packages/mcp --ignore-scripts --no-audit --no-fund
+          npm test --prefix packages/mcp
+          npm ci --prefix apps/mcp/pollinations --ignore-scripts --no-audit --no-fund
+          npm test --prefix apps/mcp/pollinations
+      - name: Biome changed files
+        env:
+          FILES: ${{ matrix.files }}
+        run: |
+          read -r -a files <<< "$FILES"
+          npm exec --yes --package=@biomejs/biome@2.5.15 -- biome check "${files[@]}"
