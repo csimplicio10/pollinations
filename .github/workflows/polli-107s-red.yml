@@ -1,0 +1,99 @@
+name: POLLI 107S RED
+on:
+  push:
+    branches: [polli-lab/107s-red]
+    paths: ['.github/workflows/polli-107s-red.yml']
+permissions:
+  contents: read
+jobs:
+  reproduce:
+    if: github.repository == 'csimplicio10/pollinations'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: tokens
+            package: sdk
+            sha: 45e4f1beb1c5a6e96a1ac8464f290c45789adfd9
+            test: src/client.test.ts
+          - name: audio-controls
+            package: sdk
+            sha: 2274b2dd01f4daf6ff7821833c2b801045d21844
+            test: src/client.test.ts
+          - name: catalog
+            package: sdk
+            sha: b38505cfde703fef54050063cf10d46aad0a553e
+            test: src/client.test.ts
+          - name: native-image
+            package: sdk
+            sha: 7c5bd795460d95541e822a6ffa98a19a9ed5737c
+            test: src/client.test.ts
+          - name: image-edit
+            package: sdk
+            sha: 720074b75dd5ba2de43e821d4e7a1de34911fbc7
+            test: src/client.test.ts
+          - name: calendar
+            package: mcp
+            sha: 114ba9dc8370ca6aae60a5e08bc0ec0d75e5f18c
+            test: packages/mcp/test/accountService.test.js
+          - name: audio-release
+            package: mcp
+            sha: ce8e7de75f09361f1d8843f0f1c13266c2e03356
+            test: packages/mcp/test/audioService.test.js
+          - name: computer-use
+            package: mcp
+            sha: 09b3fda6d8f664a48a61ba2376b4180f75b52bcd
+            test: packages/mcp/test/textService.test.js
+          - name: chat-envelope
+            package: mcp
+            sha: d69e985b798818cfa5233c3953a18d3e49b3f4a1
+            test: packages/mcp/test/textService.test.js
+          - name: 3d-sdk
+            package: sdk
+            sha: cbad82943f952aff86e65006745447e57173f2e1
+            test: src/client.test.ts
+          - name: 3d-mcp
+            package: mcp
+            sha: cbad82943f952aff86e65006745447e57173f2e1
+            test: packages/mcp/test/imageService.test.js
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ matrix.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24.11.1'
+      - name: Verify candidate SHA
+        env:
+          EXPECTED: ${{ matrix.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED"
+      - if: matrix.package == 'sdk'
+        run: npm ci --workspace packages/sdk --include-workspace-root=false --ignore-scripts --no-audit --no-fund
+      - if: matrix.package == 'mcp'
+        run: npm ci --prefix packages/mcp --ignore-scripts --no-audit --no-fund
+      - name: Require expected regression failure
+        env:
+          TEST: ${{ matrix.test }}
+          PACKAGE: ${{ matrix.package }}
+          NO_COLOR: '1'
+          FORCE_COLOR: '0'
+        run: |
+          set +e
+          if [ "$PACKAGE" = sdk ]; then
+            npm test --prefix packages/sdk -- "$TEST" > /tmp/red.log 2>&1
+          else
+            node --test "$TEST" > /tmp/red.log 2>&1
+          fi
+          status=$?
+          set -e
+          cat /tmp/red.log
+          test "$status" = 1
+          if [ "$PACKAGE" = sdk ]; then
+            grep -E 'Tests +1 failed' /tmp/red.log
+          else
+            grep -E 'fail 1$' /tmp/red.log
+          fi
