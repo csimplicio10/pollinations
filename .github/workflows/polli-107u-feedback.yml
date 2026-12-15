@@ -1,0 +1,59 @@
+name: POLLI 107U feedback
+on:
+  push:
+    branches: [polli-lab/107u-feedback]
+    paths: ['.github/workflows/polli-107u-feedback.yml']
+permissions:
+  contents: read
+jobs:
+  validate:
+    if: github.repository == 'csimplicio10/pollinations'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: '22960'
+            package: sdk
+            sha: a7b2343c9bf582fab0c65cfbe0d2fdcf58c21f9f
+            files: packages/sdk/src/client.ts packages/sdk/src/responses.test.ts
+          - id: '22919'
+            package: mcp
+            sha: 5512af6524477293bdeb2f5500128a9c5fc02c03
+            files: packages/mcp/src/services/audioService.js packages/mcp/test/audioService.test.js
+          - id: '22419'
+            package: mcp
+            sha: 0577e709b68ec4756ce3d557754cce7778733ddb
+            files: packages/mcp/src/services/embeddingService.js packages/mcp/test/embeddingService.test.js
+    name: feedback-${{ matrix.id }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ matrix.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24.11.1'
+      - name: Verify candidate SHA
+        env:
+          SHA: ${{ matrix.sha }}
+        run: test "$(git rev-parse HEAD)" = "$SHA"
+      - if: matrix.package == 'sdk'
+        run: |
+          npm ci --workspace packages/sdk --include-workspace-root=false --ignore-scripts --no-audit --no-fund
+          npm test --prefix packages/sdk -- src/responses.test.ts
+          npm test --prefix packages/sdk
+          npm run typecheck --prefix packages/sdk
+      - if: matrix.package == 'mcp'
+        run: |
+          npm ci --prefix packages/mcp --ignore-scripts --no-audit --no-fund
+          npm test --prefix packages/mcp
+          npm ci --prefix apps/mcp/pollinations --ignore-scripts --no-audit --no-fund
+          npm test --prefix apps/mcp/pollinations
+      - name: Biome
+        env:
+          FILES: ${{ matrix.files }}
+        run: |
+          read -r -a files <<< "$FILES"
+          npm exec --yes --package=@biomejs/biome@2.5.15 -- biome check "${files[@]}"
