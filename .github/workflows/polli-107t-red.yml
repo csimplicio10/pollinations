@@ -1,0 +1,97 @@
+name: POLLI 107T RED
+on:
+  push:
+    branches: [polli-lab/107t-red]
+    paths: ['.github/workflows/polli-107t-red.yml']
+permissions:
+  contents: read
+jobs:
+  reproduce:
+    if: github.repository == 'csimplicio10/pollinations'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: pubchem
+            package: research
+            sha: b4cc0dbd5729c0e6db94f044b8d49912c532cbb8
+            test: apps/mcp/research/worker.test.js
+          - name: europepmc
+            package: research
+            sha: 579353fcd3e907d5369235139bda4fa253088c7a
+            test: apps/mcp/research/worker.test.js
+          - name: worldbank
+            package: research
+            sha: d8192298f7cf424e6afd57c91f9272982f778899
+            test: apps/mcp/research/worker.test.js
+          - name: isbn
+            package: research
+            sha: a0bc4bef9dafb8154a14adbdae14af84b929e0b8
+            test: apps/mcp/research/worker.test.js
+          - name: clinicaltrials
+            package: research
+            sha: f7ab161cd746ca4a253c50a6f393d23ffe410c99
+            test: apps/mcp/research/worker.test.js
+          - name: wikidata
+            package: research
+            sha: 23a666ed9d28b29dfcf3b8567ff68ff7014eb9ba
+            test: apps/mcp/research/worker.test.js
+          - name: arxiv
+            package: research
+            sha: dcb0104340eb13e965cc6dbb1cd8bf297630fb20
+            test: apps/mcp/research/worker.test.js
+          - name: datacite
+            package: research
+            sha: dc903bed9518a2449ed69ac1f353ed9d8b4500f3
+            test: apps/mcp/research/worker.test.js
+          - name: async-job
+            package: mcp
+            sha: e3274a5a67a9050097e9dc37dd57871b87e15b57
+            test: packages/mcp/test/coreUtils.test.js
+          - name: json-get
+            package: sdk
+            sha: 7e18df15cae3e27edd1827f57783b237c75cd067
+            test: src/client.test.ts
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ matrix.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24.11.1'
+      - name: Verify candidate SHA
+        env:
+          EXPECTED: ${{ matrix.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED"
+      - if: matrix.package == 'sdk'
+        run: npm ci --workspace packages/sdk --include-workspace-root=false --ignore-scripts --no-audit --no-fund
+      - if: matrix.package == 'mcp'
+        run: npm ci --prefix packages/mcp --ignore-scripts --no-audit --no-fund
+      - if: matrix.package == 'research'
+        run: npm ci --prefix apps/mcp/research --ignore-scripts --no-audit --no-fund
+      - name: Require expected regression failure
+        env:
+          TEST: ${{ matrix.test }}
+          PACKAGE: ${{ matrix.package }}
+          NO_COLOR: '1'
+          FORCE_COLOR: '0'
+        run: |
+          set +e
+          if [ "$PACKAGE" = sdk ]; then
+            npm test --prefix packages/sdk -- "$TEST" > /tmp/red.log 2>&1
+          else
+            node --test "$TEST" > /tmp/red.log 2>&1
+          fi
+          status=$?
+          set -e
+          cat /tmp/red.log
+          test "$status" = 1
+          if [ "$PACKAGE" = sdk ]; then
+            grep -E 'Tests +1 failed' /tmp/red.log
+          else
+            grep -E 'fail 1$' /tmp/red.log
+          fi
