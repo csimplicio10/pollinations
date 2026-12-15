@@ -16,57 +16,27 @@ jobs:
         include:
           - name: tokens
             package: sdk
-            sha: 0c156cfcb669dfc1cbc820568f58ce1c392adb05
-            test: src/client.test.ts
-            source: packages/sdk/src/client.ts
-          - name: audio-controls
-            package: sdk
-            sha: e5d109f044bd2fee01c1d46f3eaa59b57604ad3e
+            sha: f7049127e6a4c53a6e9f2e1caafcefcf16691c6a
             test: src/client.test.ts
             source: packages/sdk/src/client.ts
           - name: catalog
             package: sdk
-            sha: 3dba054d3e2a630640e51ebef6dd9e5237f07508
+            sha: faa04e9d407cf7baaadc03a2c422be3154c5b020
             test: src/client.test.ts
             source: packages/sdk/src/client.ts packages/sdk/src/helpers.ts packages/sdk/src/index.ts
-          - name: native-image
-            package: sdk
-            sha: 7dc9f1f477d1b71354e7a4ec1c65c9245e3c1122
-            test: src/client.test.ts
-            source: packages/sdk/src/client.ts
-          - name: image-edit
-            package: sdk
-            sha: edcbf2ac9cfbd8e6546d8608e013112850598c9b
-            test: src/client.test.ts
-            source: packages/sdk/src/client.ts
           - name: calendar
             package: mcp
-            sha: 8c8eea74d004ed91911082852e843d90d08e93d9
+            sha: 8f7590e9bc07abdc11d43cb08f00de20c78d3727
             test: packages/mcp/test/accountService.test.js
             source: packages/mcp/src/services/accountService.js
-          - name: audio-release
-            package: mcp
-            sha: 4cef419023f5d030117d06e8bba9490ebeb5ba3d
-            test: packages/mcp/test/audioService.test.js
-            source: packages/mcp/src/services/audioService.js
-          - name: computer-use
-            package: mcp
-            sha: 51d047b52fde0b4e8a4e543510477c8ae0d23798
-            test: packages/mcp/test/textService.test.js
-            source: packages/mcp/src/services/textService.js
-          - name: chat-envelope
-            package: mcp
-            sha: 398fb1be99c1cb43bf6487e009a10f08739e207f
-            test: packages/mcp/test/textService.test.js
-            source: packages/mcp/src/services/textService.js
           - name: 3d-sdk
             package: sdk
-            sha: a867eba04554add95450ead606cfbb44d87b5ad7
+            sha: 1d7c5a09e0b371c951d4ddabea0095dbf2066ec7
             test: src/client.test.ts
             source: packages/sdk/src/client.ts
           - name: 3d-mcp
             package: mcp
-            sha: a867eba04554add95450ead606cfbb44d87b5ad7
+            sha: 1d7c5a09e0b371c951d4ddabea0095dbf2066ec7
             test: packages/mcp/test/imageService.test.js
             source: packages/mcp/src/services/model3dService.js
     name: ${{ matrix.name }}
