@@ -19,7 +19,7 @@ jobs:
           - group: sdk
             candidates: '[[23043,"eed3415018b406476d8855c6219cac0443289dbe","fix/sdk-json-get-invalid-envelope"],[23023,"d169a6db5125a907d4c031d9d0df3e8a8d45b705","feat/clients-3d-generation-effort"],[23013,"3153653a58b9a8f5d7295710c30e978d96a0fc8e","feat/sdk-image-edit-controls"],[23012,"bc9dcacdb9ad12afa272f0213c62ff32d215868c","feat/sdk-native-image-controls"],[23011,"01c6690ba82e4692a73928b283cc743829afc163","feat/sdk-model-catalog-filters"],[23010,"0d249a5a10208aa5df9bcf62dc979636b3c00558","feat/sdk-audio-synthesis-controls"],[23009,"d9846013a491f5ff3c792c7fff58b863c639f5d5","feat/sdk-completion-token-limit"],[22996,"4eb748990049ffc99e363d2331d7471c8d920cff","feat/sdk-account-calendar-timezone"],[22995,"e7408e3bc3806d7cfce3b3e4bd9e3cba50a7d2db","feat/sdk-post-image-format-controls"],[22984,"44d7fcce736f731c7cf0a3ce497a4a00aef93eb5","feat/sdk-agent-caller-metadata"],[22983,"aeb34ea83fc0c42406d2bf43f1e3709582a5c0a5","feat/sdk-catalog-realtime-decision"],[22982,"1a196b0c1cfff8178a93b6df810e0b5788fd39ef","feat/sdk-usage-history-filters"],[22960,"a7b2343c9bf582fab0c65cfbe0d2fdcf58c21f9f","fix/sdk-responses-json-envelope"]]'
           - group: mcp
-            candidates: '[[23042,"493e6bbd191df3a47f0e90bd12b026379027b3e0","fix/mcp-invalid-async-job-envelope"],[23023,"d169a6db5125a907d4c031d9d0df3e8a8d45b705","feat/clients-3d-generation-effort"],[23022,"398fb1be99c1cb43bf6487e009a10f08739e207f","fix/mcp-chat-invalid-envelope"],[23021,"51d047b52fde0b4e8a4e543510477c8ae0d23798","feat/mcp-chat-computer-use"],[23020,"4cef419023f5d030117d06e8bba9490ebeb5ba3d","fix/mcp-release-failed-audio-body"],[23019,"8f7590e9bc07abdc11d43cb08f00de20c78d3727","feat/mcp-account-calendar-windows"],[22999,"4cf82518962c696724ea55429b749afc1bda721f","feat/mcp-image-format-controls"],[22997,"42ec2ca04b4a3276c30b890aa003c45b8393bfa9","feat/mcp-model-status-traffic"],[22986,"92b3b23e709533e57d1055073503874c65a5449f","feat/mcp-usage-history-pagination"],[22985,"18862db038fa704d430c251f23e9b00d31abbe84","feat/mcp-catalog-health-filters"],[22972,"6561d2bea43d518e532cdd66328aed0460bd90ec","feat/mcp-agent-request-metadata"],[22971,"1ec691bece57a9d4e4fbc6843eaf52cbb3a65012","fix/mcp-transcription-temperature"],[22950,"c91e88228cd2d1ea33864c1007c43685a5489a9c","fix/mcp-catalog-realtime-decision"],[22949,"07b9ada0a9c4202c14afd7bc3ba83944d8af9516","fix/mcp-audio-video-reference"],[22931,"e10a50de33988b0c879fc99bddf827340cd52690","fix/mcp-model-reliability-validation"],[22919,"a5db0e915040c2bed9da5080335e44d2eff329b9","fix/mcp-audio-duration-seed-bounds"],[22419,"0577e709b68ec4756ce3d557754cce7778733ddb","fix/mcp-embedding-input-validation"]]'
+            candidates: '[[23042,"493e6bbd191df3a47f0e90bd12b026379027b3e0","fix/mcp-invalid-async-job-envelope"],[23023,"d169a6db5125a907d4c031d9d0df3e8a8d45b705","feat/clients-3d-generation-effort"],[23022,"398fb1be99c1cb43bf6487e009a10f08739e207f","fix/mcp-chat-invalid-envelope"],[23021,"51d047b52fde0b4e8a4e543510477c8ae0d23798","feat/mcp-chat-computer-use"],[23020,"4cef419023f5d030117d06e8bba9490ebeb5ba3d","fix/mcp-release-failed-audio-body"],[23019,"8f7590e9bc07abdc11d43cb08f00de20c78d3727","feat/mcp-account-calendar-windows"],[22999,"4cf82518962c696724ea55429b749afc1bda721f","feat/mcp-image-format-controls"],[22997,"42ec2ca04b4a3276c30b890aa003c45b8393bfa9","feat/mcp-model-status-traffic"],[22986,"92b3b23e709533e57d1055073503874c65a5449f","feat/mcp-usage-history-pagination"],[22985,"18862db038fa704d430c251f23e9b00d31abbe84","feat/mcp-catalog-health-filters"],[22972,"6561d2bea43d518e532cdd66328aed0460bd90ec","feat/mcp-agent-request-metadata"],[22971,"1ec691bece57a9d4e4fbc6843eaf52cbb3a65012","fix/mcp-transcription-temperature"],[22950,"c91e88228cd2d1ea33864c1007c43685a5489a9c","fix/mcp-catalog-realtime-decision"],[22949,"be5a5022b44a61b5cef4380a84152ad278e47682","fix/mcp-audio-video-reference"],[22931,"e10a50de33988b0c879fc99bddf827340cd52690","fix/mcp-model-reliability-validation"],[22919,"a5db0e915040c2bed9da5080335e44d2eff329b9","fix/mcp-audio-duration-seed-bounds"],[22419,"0577e709b68ec4756ce3d557754cce7778733ddb","fix/mcp-embedding-input-validation"]]'
           - group: wav
             candidates: '[[22347,"d90a0883018ce8a1096498aab9e7a6b04cef50ab","fix/wav-header-chunk-boundaries"]]'
           - group: frontend
@@ -116,8 +116,46 @@ jobs:
                   if not paths or len(paths)>8: raise ValueError("unexpected path set")
                   merged={}
                   for path in paths:
-                      try: merged[path]=conservative(blob(base,path),blob(tree,path),blob(head,path),path)
-                      except ValueError as e: raise ValueError(path+": "+str(e))
+                      try:
+                          merged[path]=conservative(blob(base,path),blob(tree,path),blob(head,path),path)
+                      except ValueError as e:
+                          src=blob(tree,path)
+                          if n==22996 and path=="packages/sdk/src/client.ts":
+                              a=b'        if (options.period) params.set("period", options.period);\n'
+                              b=a+b'        if (options.timezone) params.set("timezone", options.timezone);\n'
+                              assert src.count(a)==4 and b not in src
+                              merged[path]=src.replace(a,b)
+                          elif n==23019 and path=="packages/mcp/src/services/accountService.js":
+                              a=b'    { daily, days, limit, model, key, before, before_event_id },'
+                              b=b'    { daily, days, limit, model, key, before, before_event_id, granularity, period, timezone },'
+                              assert src.count(a)==1
+                              src=src.replace(a,b)
+                              a=b'? { days, api_key_ids: key?.join(",") }'
+                              b=b'? { days, granularity, period, timezone, api_key_ids: key?.join(",") }'
+                              assert src.count(a)==1
+                              src=src.replace(a,b)
+                              a=b'                  before_event_id,\n'
+                              assert src.count(a)==1
+                              src=src.replace(a,a+b'                  granularity,\n                  period,\n                  timezone,\n')
+                              a=b'const getEarnings = ({ days }, context) =>\n    callAccount("/account/earnings", context, { params: { days } });'
+                              b=b'const getEarnings = ({ days, granularity, period, timezone }, context) =>\n    callAccount("/account/earnings", context, { params: { days, granularity, period, timezone } });'
+                              assert src.count(a)==1
+                              src=src.replace(a,b)
+                              a=b'export const accountTools = ['
+                              b=b'const calendarWindowSchema = {\n    granularity: z.enum(["day", "week", "month"]).optional(),\n    period: z.string().optional().describe("Exact calendar period"),\n    timezone: z.string().optional().describe("IANA time zone; default UTC"),\n};\n\n'+a
+                              assert src.count(a)==1
+                              src=src.replace(a,b)
+                              for marker in (b'            daily: z\n',):
+                                  assert src.count(marker)==1
+                                  src=src.replace(marker,b'            ...calendarWindowSchema,\n'+marker)
+                              a=b'(`polli earnings`). Requires'
+                              # Match the exact earnings tool's schema, not another days field.
+                              pos=src.index(b'"getEarnings",')
+                              pos=src.index(b'            days: z\n',pos)
+                              src=src[:pos]+b'            ...calendarWindowSchema,\n'+src[pos:]
+                              merged[path]=src
+                          else: raise ValueError(path+": "+str(e))
+                          print("JOINT_RESOLVED",n,path,flush=True)
                   git("read-tree",tree)
                   for path,data in merged.items():
                       if data is None: raise ValueError("unexpected deletion "+path)
@@ -191,3 +229,19 @@ jobs:
           npm ci --prefix apps/mcp/pollinations --ignore-scripts --no-audit --no-fund
           npm test --prefix apps/mcp/pollinations
           npm exec --yes --package=@biomejs/biome@2.5.15 -- biome check packages/mcp/src/services/model3dService.js packages/mcp/test/imageService.test.js packages/sdk/src/client.ts packages/sdk/src/client.test.ts packages/sdk/src/types.ts
+  final-audio-fixture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: be5a5022b44a61b5cef4380a84152ad278e47682
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24.11.1'
+      - run: |
+          test "$(git rev-parse HEAD)" = be5a5022b44a61b5cef4380a84152ad278e47682
+          npm ci --prefix packages/mcp --ignore-scripts --no-audit --no-fund
+          npm test --prefix packages/mcp
+          npm exec --yes --package=@biomejs/biome@2.5.15 -- biome check packages/mcp/test/audioService.test.js
