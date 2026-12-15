@@ -14,56 +14,41 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: pubchem
-            package: research
-            sha: 67bed61a18cffbda9faea83d35d77c9aa15dad78
-            test: apps/mcp/research/worker.test.js
-            source: apps/mcp/research/tools/pubchem.js
           - name: europepmc
             package: research
-            sha: a6d4442b9dcf9278ff4044eb9ed03918c9f1ee27
+            sha: 4fed459d609e918518232ff15f9bf22a31d09f53
             test: apps/mcp/research/worker.test.js
             source: apps/mcp/research/tools/europe-pmc.js
           - name: worldbank
             package: research
-            sha: f084fa357e1db6a34100e3a075288af33812a488
+            sha: a8459ecc1d7a4ea042706620d3619031c7e79a5f
             test: apps/mcp/research/worker.test.js
             source: apps/mcp/research/tools/worldbank.js
-          - name: isbn
-            package: research
-            sha: bfde062ae4ce4004d0d44e5d55453405aec5cc36
-            test: apps/mcp/research/worker.test.js
-            source: apps/mcp/research/tools/openlibrary.js
           - name: clinicaltrials
             package: research
-            sha: c4da457c5c1c2e492581466decd6caa278f9bbba
+            sha: 1938349367ff13e4f7617837a4b96ce28418771a
             test: apps/mcp/research/worker.test.js
             source: apps/mcp/research/tools/clinicaltrials.js
           - name: wikidata
             package: research
-            sha: 242d92e30e960b7f1f1d4ca07f2f82ec3d0b470c
+            sha: f6640505614c509a630f6dc6d738c20631454059
             test: apps/mcp/research/worker.test.js
             source: apps/mcp/research/tools/wikidata.js
           - name: arxiv
             package: research
-            sha: 62928ae833a9130b1d924760d38c254aeea51104
+            sha: 6d1c680f4b7197e82b4d847ebaf57595ffc00b29
             test: apps/mcp/research/worker.test.js
             source: apps/mcp/research/tools/arxiv.js
           - name: datacite
             package: research
-            sha: e5dd3e273f51c96b4a0c6474573d511b9ae952db
+            sha: edf318643a459730aeba6b1b2a96d0de73ce09f9
             test: apps/mcp/research/worker.test.js
             source: apps/mcp/research/tools/datacite.js
           - name: async-job
             package: mcp
-            sha: d30787a938284d6ebde31d99ff627afb8faab897
+            sha: 493e6bbd191df3a47f0e90bd12b026379027b3e0
             test: packages/mcp/test/coreUtils.test.js
             source: packages/mcp/src/utils/coreUtils.js packages/mcp/test/imageService.test.js
-          - name: json-get
-            package: sdk
-            sha: eed3415018b406476d8855c6219cac0443289dbe
-            test: src/client.test.ts
-            source: packages/sdk/src/client.ts
     name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v5
