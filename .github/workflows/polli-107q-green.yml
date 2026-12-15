@@ -1,0 +1,88 @@
+name: POLLI 107Q GREEN
+on:
+  push:
+    branches: [polli-lab/107q-green]
+    paths: ['.github/workflows/polli-107q-green.yml']
+permissions:
+  contents: read
+jobs:
+  validate:
+    if: github.repository == 'csimplicio10/pollinations'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: usage
+            package: sdk
+            sha: cf00230f4157d4bd98eea177a07998a4a180c749
+            test: src/client.test.ts
+            source: packages/sdk/src/client.ts
+          - name: categories
+            package: sdk
+            sha: a2b1baa0aa0120717bc1d53118c27ea50a7dc287
+            test: src/client.test.ts
+            source: packages/sdk/src/client.ts
+          - name: metadata
+            package: sdk
+            sha: b5e56023bcee9e7c709cf03859e7409ede61b49e
+            test: src/client.test.ts
+            source: packages/sdk/src/client.ts
+          - name: health
+            package: mcp
+            sha: f45cffde744e73e52297f79a2ce688e709b8a32c
+            test: packages/mcp/test/discoveryService.test.js
+            source: packages/mcp/src/services/discoveryService.js
+          - name: pagination
+            package: mcp
+            sha: 92b3b23e709533e57d1055073503874c65a5449f
+            test: packages/mcp/test/accountService.test.js
+            source: packages/mcp/src/services/accountService.js
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ matrix.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24.11.1'
+      - name: Verify candidate SHA
+        env:
+          EXPECTED: ${{ matrix.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED"
+      - if: matrix.package == 'sdk'
+        run: npm ci --workspace packages/sdk --include-workspace-root=false --ignore-scripts --no-audit --no-fund
+      - if: matrix.package == 'mcp'
+        run: npm ci --prefix packages/mcp --ignore-scripts --no-audit --no-fund
+      - name: Focused SDK regression
+        if: matrix.package == 'sdk'
+        env:
+          TEST: ${{ matrix.test }}
+        run: npm test --prefix packages/sdk -- "$TEST"
+      - name: Full SDK suite
+        if: matrix.package == 'sdk'
+        run: npm test --prefix packages/sdk
+      - name: SDK typecheck
+        if: matrix.package == 'sdk'
+        run: npm run typecheck --prefix packages/sdk
+      - name: Focused MCP regression
+        if: matrix.package == 'mcp'
+        env:
+          TEST: ${{ matrix.test }}
+        run: node --test "$TEST"
+      - name: Full MCP suite
+        if: matrix.package == 'mcp'
+        run: npm test --prefix packages/mcp
+      - name: Biome
+        env:
+          TEST: ${{ matrix.test }}
+          SOURCE: ${{ matrix.source }}
+          PACKAGE: ${{ matrix.package }}
+        run: |
+          if [ "$PACKAGE" = sdk ]; then
+            npm exec --yes --package=@biomejs/biome@2.5.15 -- biome check "$SOURCE" packages/sdk/src/types.ts "packages/sdk/$TEST"
+          else
+            npm exec --yes --package=@biomejs/biome@2.5.15 -- biome check "$SOURCE" "$TEST"
+          fi
