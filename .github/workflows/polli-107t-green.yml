@@ -1,0 +1,119 @@
+name: POLLI 107T GREEN
+on:
+  push:
+    branches: [polli-lab/107t-green]
+    paths: ['.github/workflows/polli-107t-green.yml']
+permissions:
+  contents: read
+jobs:
+  validate:
+    if: github.repository == 'csimplicio10/pollinations'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: pubchem
+            package: research
+            sha: 67bed61a18cffbda9faea83d35d77c9aa15dad78
+            test: apps/mcp/research/worker.test.js
+            source: apps/mcp/research/tools/pubchem.js
+          - name: europepmc
+            package: research
+            sha: a6d4442b9dcf9278ff4044eb9ed03918c9f1ee27
+            test: apps/mcp/research/worker.test.js
+            source: apps/mcp/research/tools/europe-pmc.js
+          - name: worldbank
+            package: research
+            sha: f084fa357e1db6a34100e3a075288af33812a488
+            test: apps/mcp/research/worker.test.js
+            source: apps/mcp/research/tools/worldbank.js
+          - name: isbn
+            package: research
+            sha: bfde062ae4ce4004d0d44e5d55453405aec5cc36
+            test: apps/mcp/research/worker.test.js
+            source: apps/mcp/research/tools/openlibrary.js
+          - name: clinicaltrials
+            package: research
+            sha: c4da457c5c1c2e492581466decd6caa278f9bbba
+            test: apps/mcp/research/worker.test.js
+            source: apps/mcp/research/tools/clinicaltrials.js
+          - name: wikidata
+            package: research
+            sha: 242d92e30e960b7f1f1d4ca07f2f82ec3d0b470c
+            test: apps/mcp/research/worker.test.js
+            source: apps/mcp/research/tools/wikidata.js
+          - name: arxiv
+            package: research
+            sha: 62928ae833a9130b1d924760d38c254aeea51104
+            test: apps/mcp/research/worker.test.js
+            source: apps/mcp/research/tools/arxiv.js
+          - name: datacite
+            package: research
+            sha: e5dd3e273f51c96b4a0c6474573d511b9ae952db
+            test: apps/mcp/research/worker.test.js
+            source: apps/mcp/research/tools/datacite.js
+          - name: async-job
+            package: mcp
+            sha: d30787a938284d6ebde31d99ff627afb8faab897
+            test: packages/mcp/test/coreUtils.test.js
+            source: packages/mcp/src/utils/coreUtils.js packages/mcp/test/imageService.test.js
+          - name: json-get
+            package: sdk
+            sha: eed3415018b406476d8855c6219cac0443289dbe
+            test: src/client.test.ts
+            source: packages/sdk/src/client.ts
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ matrix.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24.11.1'
+      - name: Verify candidate SHA
+        env:
+          EXPECTED: ${{ matrix.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED"
+      - if: matrix.package == 'sdk'
+        run: npm ci --workspace packages/sdk --include-workspace-root=false --ignore-scripts --no-audit --no-fund
+      - if: matrix.package == 'mcp'
+        run: npm ci --prefix packages/mcp --ignore-scripts --no-audit --no-fund
+      - if: matrix.package == 'research'
+        run: npm ci --prefix apps/mcp/research --ignore-scripts --no-audit --no-fund
+      - name: Full Research suite
+        if: matrix.package == 'research'
+        run: npm test --prefix apps/mcp/research
+      - name: Focused SDK regression
+        if: matrix.package == 'sdk'
+        env:
+          TEST: ${{ matrix.test }}
+        run: npm test --prefix packages/sdk -- "$TEST"
+      - name: Full SDK suite
+        if: matrix.package == 'sdk'
+        run: npm test --prefix packages/sdk
+      - name: SDK typecheck
+        if: matrix.package == 'sdk'
+        run: npm run typecheck --prefix packages/sdk
+      - name: Focused MCP regression
+        if: matrix.package == 'mcp'
+        env:
+          TEST: ${{ matrix.test }}
+        run: node --test "$TEST"
+      - name: Full MCP suite
+        if: matrix.package == 'mcp'
+        run: npm test --prefix packages/mcp
+      - name: Biome
+        env:
+          TEST: ${{ matrix.test }}
+          SOURCE: ${{ matrix.source }}
+          PACKAGE: ${{ matrix.package }}
+        run: |
+          read -r -a sources <<< "$SOURCE"
+          if [ "$PACKAGE" = sdk ]; then
+            npm exec --yes --package=@biomejs/biome@2.5.15 -- biome check "${sources[@]}" packages/sdk/src/types.ts "packages/sdk/$TEST"
+          else
+            npm exec --yes --package=@biomejs/biome@2.5.15 -- biome check "${sources[@]}" "$TEST"
+          fi
