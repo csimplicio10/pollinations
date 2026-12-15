@@ -26,14 +26,6 @@ jobs:
           print('AUDIT_RUN', obj['status'],obj['conclusion'],flush=True)
           jobs=json.loads(api(f'repos/{repo}/actions/runs/{run}/jobs?per_page=100'))
           print('AUDIT_JOB_TOTAL',jobs['total_count'],flush=True)
-          def summarize(j):
-              if j['name']=='inventory': return
-              log=api(f'repos/{repo}/actions/jobs/{j["id"]}/logs')
-              log=re.sub(r'\x1b\[[0-9;]*m','',log)
-              trees=re.findall(r'AUDIT_TREE\s+(\S+)\s+(head|baseline|merged-tree)\s+([0-9a-f]{40})',log)
-              passes=re.findall(r'ℹ pass (\d+)|Tests\s+(\d+) passed',log)
-              fails=re.findall(r'ℹ fail (\d+)|Tests\s+(\d+) failed',log)
-              print('AUDIT_RECEIPT',json.dumps({'id':j['id'],'name':j['name'],'conclusion':j['conclusion'],'tree':trees[-1] if trees else None,'passed':[int(a or b) for a,b in passes],'failed':[int(a or b) for a,b in fails],'failed_steps':[s['name'] for s in j.get('steps',[]) if s['conclusion']=='failure']}),flush=True)
-          with concurrent.futures.ThreadPoolExecutor(max_workers=5) as pool:
-              list(pool.map(summarize,jobs['jobs']))
+          for j in jobs['jobs']:
+              print('AUDIT_JOB',json.dumps({'id':j['id'],'name':j['name'],'conclusion':j['conclusion'],'status':j['status'],'steps':[[s['name'],s['conclusion']] for s in j.get('steps',[])]}),flush=True)
           PY
