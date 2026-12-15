@@ -1,0 +1,48 @@
+name: POLLI 107P RED
+on:
+  push:
+    branches: [polli-lab/107p-red]
+    paths: ['.github/workflows/polli-107p-red.yml']
+permissions:
+  contents: read
+jobs:
+  reproduce:
+    if: github.repository == 'csimplicio10/pollinations'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: temperature
+            sha: 66a2ef07916fb23808b1b4457284ef25a1b2bcd4
+            test: packages/mcp/test/audioService.test.js
+          - name: metadata
+            sha: a4b168b2aec0aa52fd23af6f002a1babecb71831
+            test: packages/mcp/test/textService.test.js
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ matrix.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24.11.1'
+      - name: Verify and install
+        env:
+          EXPECTED: ${{ matrix.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          npm ci --prefix packages/mcp --ignore-scripts --no-audit --no-fund
+      - name: Require regression failure
+        env:
+          TEST: ${{ matrix.test }}
+        run: |
+          set +e
+          node --test "$TEST" > /tmp/red.log 2>&1
+          status=$?
+          set -e
+          cat /tmp/red.log
+          test "$status" = 1
+          grep -E 'fail 1$' /tmp/red.log
