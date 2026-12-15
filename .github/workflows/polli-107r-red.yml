@@ -1,0 +1,71 @@
+name: POLLI 107R RED
+on:
+  push:
+    branches: [polli-lab/107r-red]
+    paths: ['.github/workflows/polli-107r-red.yml']
+permissions:
+  contents: read
+jobs:
+  reproduce:
+    if: github.repository == 'csimplicio10/pollinations'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: mcp-format
+            package: mcp
+            sha: 02f2d43b049a111e702c904313227799422347a8
+            test: packages/mcp/test/imageService.test.js
+          - name: sdk-format
+            package: sdk
+            sha: bb32bb017007a5167af4704acbd3910c8c2c824e
+            test: src/client.test.ts
+          - name: timezone
+            package: sdk
+            sha: ceb51e3fa48cdfda011b47e977254a0c2b7b4c68
+            test: src/client.test.ts
+          - name: traffic
+            package: mcp
+            sha: 5a7f521c49aea32978eb64303eece67b8491d0f0
+            test: packages/mcp/test/discoveryService.test.js
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ matrix.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24.11.1'
+      - name: Verify candidate SHA
+        env:
+          EXPECTED: ${{ matrix.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED"
+      - if: matrix.package == 'sdk'
+        run: npm ci --workspace packages/sdk --include-workspace-root=false --ignore-scripts --no-audit --no-fund
+      - if: matrix.package == 'mcp'
+        run: npm ci --prefix packages/mcp --ignore-scripts --no-audit --no-fund
+      - name: Require expected regression failure
+        env:
+          TEST: ${{ matrix.test }}
+          PACKAGE: ${{ matrix.package }}
+          NO_COLOR: '1'
+          FORCE_COLOR: '0'
+        run: |
+          set +e
+          if [ "$PACKAGE" = sdk ]; then
+            npm test --prefix packages/sdk -- "$TEST" > /tmp/red.log 2>&1
+          else
+            node --test "$TEST" > /tmp/red.log 2>&1
+          fi
+          status=$?
+          set -e
+          cat /tmp/red.log
+          test "$status" = 1
+          if [ "$PACKAGE" = sdk ]; then
+            grep -E 'Tests +1 failed' /tmp/red.log
+          else
+            grep -E 'fail 1$' /tmp/red.log
+          fi
