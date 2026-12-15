@@ -198,6 +198,10 @@ const messageSchema = z.object({
         .describe(
             "Message content. String for text, or array for multimodal (images, audio, video). May be null or omitted for assistant tool calls",
         ),
+    cache_control: z
+        .object({ type: z.literal("ephemeral") })
+        .optional()
+        .describe("Mark the end of a static prompt prefix for caching"),
     refusal: z
         .string()
         .nullish()
