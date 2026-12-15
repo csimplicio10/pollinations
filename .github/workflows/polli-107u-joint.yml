@@ -131,7 +131,10 @@ jobs:
                   blocked.append(n)
                   print("JOINT_BLOCKED",n,str(e)[:500],flush=True)
           commit=git("commit-tree",tree,"-p",MAIN,inp=b"Temporary integrated audit tree\n").stdout.decode().strip()
-          git("checkout","--detach",commit)
+          git("checkout","--detach","--force",commit)
+          git("reset","--hard",commit)
+          git("diff","--exit-code","HEAD")
+          print("JOINT_DIFF",GROUP,out("diff","--stat",MAIN,commit),flush=True)
           print("JOINT_TREE",GROUP,commit,"blocked",json.dumps(blocked),flush=True)
           open(os.path.join(os.environ["RUNNER_TEMP"],"polli-blocked.json"),"w").write(json.dumps(blocked))
           
