@@ -1,0 +1,259 @@
+name: POLLI 107U audit
+on:
+  push:
+    branches: [polli-lab/107u-audit]
+    paths: ['.github/workflows/polli-107u-audit.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  inventory:
+    if: github.repository == 'csimplicio10/pollinations'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Read existing CI receipts for every inventoried PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python - <<'PY'
+          import json, subprocess
+          rows = [[23043,"eed3415018b406476d8855c6219cac0443289dbe","open"],[23042,"493e6bbd191df3a47f0e90bd12b026379027b3e0","open"],[23041,"edf318643a459730aeba6b1b2a96d0de73ce09f9","open"],[23040,"6d1c680f4b7197e82b4d847ebaf57595ffc00b29","open"],[23039,"f6640505614c509a630f6dc6d738c20631454059","open"],[23033,"1938349367ff13e4f7617837a4b96ce28418771a","open"],[23032,"bfde062ae4ce4004d0d44e5d55453405aec5cc36","open"],[23031,"a8459ecc1d7a4ea042706620d3619031c7e79a5f","open"],[23030,"4fed459d609e918518232ff15f9bf22a31d09f53","open"],[23029,"67bed61a18cffbda9faea83d35d77c9aa15dad78","open"],[23023,"1d7c5a09e0b371c951d4ddabea0095dbf2066ec7","open"],[23022,"398fb1be99c1cb43bf6487e009a10f08739e207f","open"],[23021,"51d047b52fde0b4e8a4e543510477c8ae0d23798","open"],[23020,"4cef419023f5d030117d06e8bba9490ebeb5ba3d","open"],[23019,"8f7590e9bc07abdc11d43cb08f00de20c78d3727","open"],[23013,"edcbf2ac9cfbd8e6546d8608e013112850598c9b","open"],[23012,"7dc9f1f477d1b71354e7a4ec1c65c9245e3c1122","open"],[23011,"faa04e9d407cf7baaadc03a2c422be3154c5b020","open"],[23010,"e5d109f044bd2fee01c1d46f3eaa59b57604ad3e","open"],[23009,"f7049127e6a4c53a6e9f2e1caafcefcf16691c6a","open"],[22999,"7703c6c5b067d70f7b318c25faf8608ec86a9942","open"],[22997,"d59128cf673b20ae5262c63a72e3b741af83f56f","open"],[22996,"eb9bb7d06ebb3c7499f674667ec50736f203c538","open"],[22995,"a439527c77977973299d0c77dfafc54ffd19db7e","open"],[22986,"92b3b23e709533e57d1055073503874c65a5449f","open"],[22985,"f45cffde744e73e52297f79a2ce688e709b8a32c","open"],[22984,"b5e56023bcee9e7c709cf03859e7409ede61b49e","open"],[22983,"a2b1baa0aa0120717bc1d53118c27ea50a7dc287","open"],[22982,"cf00230f4157d4bd98eea177a07998a4a180c749","open"],[22972,"f73647a4b47e0af9c061c6d400f28df4c6694793","open"],[22971,"a3c3a1c2eccec44838bd347d6920fe515aac4446","open"],[22960,"7c35df484569b10b919406cc1c74e061e7dc2a7e","open"],[22958,"228485aff703aafb30a044acc21afd9feab05430","merged"],[22951,"300598fb1c071fea4dc9cbeb9558311853f5621c","merged"],[22950,"b467ee9ccf1c39f95b4d065210f350451ac3fdf8","open"],[22949,"3cb3d57bcebc0a29874134f2b6479d3807f493cc","open"],[22944,"72a289165a7dca01cc2878d6431da7d9404a2d97","merged"],[22940,"d537d634119609031198530f5f9bbb7ca5c806af","merged"],[22939,"bbd538d096824dbe0878dc198ef24f0bb23c9128","merged"],[22938,"6345dac75176a7af1846191e41b42d310bf4fa34","closed"],[22931,"e10a50de33988b0c879fc99bddf827340cd52690","open"],[22923,"ebe24cc4cc7bf88ac8a0d2b325e57e7250de7d66","closed"],[22919,"f6acd85c7c84adb4dbd03a5916259a7d3c202c34","open"],[22917,"108cab0d5b3fd8118d62180af99355f095a559bf","closed"],[22910,"2e0c58876f15bb72d0e9f1938d8f229c1da64ee3","merged"],[22419,"0fb1bdc5aad09f3bbcb118db5839d48e3366ffb7","open"],[22416,"f4013f4467f777505b6407637b027010ee6c0266","merged"],[22347,"d90a0883018ce8a1096498aab9e7a6b04cef50ab","open"],[22308,"ab9ab19e10f70d54fa2bc884acd52e6cd8d4ad7f","merged"],[22303,"feeb98e43c061b5cca2ce7e0872417f3c1137929","merged"],[22183,"114d55c327af66baf631a2b9843668760e1414cd","closed"],[22178,"f617f7c506a321eef15880e304b3c14ea494b840","merged"],[22173,"7ea871f74ad63620d85914a2f27a34cfbdb9fc86","merged"],[22152,"6c289b06ace292cda881ec12f798a3c3168404d2","merged"],[22150,"ad81117cc1b27eaa7a3e0ae7fa2ee6fb28bb3eac","merged"],[22147,"ceeb55ca5c483a7209e6903eb0cffd959d32292c","merged"],[22145,"065dc96b0535cdbbc8cb3e3b1636214e894dfc38","merged"],[22142,"6d00f0cce8efdfa2c2a9512fc61ee639a4a560c3","merged"],[22138,"dad0d8d10b10923da796db22b947969ea906e055","merged"],[22136,"e9662420decfb8ff1a96c02ba2ef621d40627c66","closed"],[22132,"96534b179423603c316a4ddc4c8f00b4577edcb1","merged"],[22129,"48bf28b756808c56c89fd45943ecd63c03b86d08","merged"],[22127,"999b4546a6920c150d02d0481212dd9f884a8528","merged"],[22125,"c91482f91529b1d56e8f423f0f59fd8b68da5107","merged"],[22123,"6a22ae55ec684f1c02df04402b6116479258765d","merged"],[22121,"bfe70fe7f6a0bc44dacd775eb34c835a7c2fa112","open"],[22119,"ca1cd8be8c28874fc07c6ff763c57595e0c0673e","merged"],[22116,"b53e7aae470da9a03c1b1b9b3ec3c5e654d16359","merged"],[22114,"ffbde3393983d2e633c27a602ec71b3ea594a346","merged"],[22112,"5246c6cbd850e01aa9e1e7dd735f1b4c237e56ee","merged"],[22110,"187fecb41351c4cc114b47126e72be55e0751d2c","merged"],[22108,"d897a3ad9aebfa8daa6cd53220c1ac3f86301c74","merged"],[22104,"93ad6aafccc72c93d666c6b20a77df0d3f53664f","merged"],[22102,"66548d4f92f705f49d6023614c382ccb94851660","merged"],[22100,"0d1eaa4706c27fda99bf06e89af97cbd632650ea","merged"],[21560,"017bb1b5c8189c2a634f3f97e22b271297ab4a70","merged"],[21558,"81620299d49fc7e512b1aa9a920bb1e5921d0e27","merged"],[21554,"46bf411eab6db06a98c20aa84d884ac394916afd","closed"],[21552,"acc7e76627e88e93b70dadfa03dca3788ee8238a","closed"],[21549,"4bb07bfcc116d87c58e51cb5e9b614d9e2c46091","merged"],[21547,"57287f371dbdee9076e91cbe7e89c5aba9f85cdc","merged"],[21543,"b74e91bc22a3b71dfff3777c39a9e17128148c8e","merged"],[21540,"b370f748525bc4af488978f0fd58423ba7d0ba00","merged"],[21538,"f0ce22770ec7edae14a84790e9859b6ebc1bfb04","merged"],[21536,"ff3fb6d483985f10980ee7023922997507d0bb1f","merged"],[21533,"1d158d4950ed23e4654327ef26083c49c4489358","merged"],[21531,"2d4b953f21e1817f2e8d4b5fd64e41f57457bf9f","merged"],[21529,"057da207097062a16454019e85ae88bf75315665","open"],[21526,"6572725c0748da4fd8c4aa70cf12954292ccece6","merged"],[21521,"dfd819c6ab6c9bcef17f67674a1dc861a2fba893","merged"],[21514,"1096cd1b022c4476464f4295af83de3e67bffb43","merged"],[21512,"edca4b9c9d86140305b73048ada1bb0722630320","merged"],[21510,"b6d182129bc7a6d480b981ec8f8e399510500acb","merged"],[21506,"0da4a81d0433a0c341042f64b2670be20cbac2fa","merged"],[21504,"40dbf05d77b59da773b58e04e631f526fb37cf14","merged"],[21432,"64e8abef140cad89306cb3cd571369fdd6cc9143","closed"],[21159,"2806c575b918b7b9caa74d54b69e73bc7a297a65","merged"],[21052,"cd96a953061dd012c8e89f1a1530d113e77aa3b0","closed"]]
+          for n, sha, state in rows:
+              cmd = ['gh','api','repos/pollinations/pollinations/actions/runs','-X','GET','-f','head_sha='+sha,'-f','event=pull_request','-f','per_page=30']
+              out = subprocess.run(cmd,capture_output=True,text=True)
+              if out.returncode:
+                  print('CI_AUDIT',n,state,'unavailable',flush=True)
+                  continue
+              runs=json.loads(out.stdout).get('workflow_runs',[])
+              latest={}
+              for r in runs:
+                  latest.setdefault(r['name'],[r['id'],r['status'],r['conclusion']])
+              print('CI_AUDIT',n,state,json.dumps(latest),flush=True)
+          PY
+  regression:
+    if: github.repository == 'csimplicio10/pollinations'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      max-parallel: 15
+      matrix:
+        include:
+          - id: '23043'
+            sha: eed3415018b406476d8855c6219cac0443289dbe
+            package: sdk
+          - id: '23042'
+            sha: 493e6bbd191df3a47f0e90bd12b026379027b3e0
+            package: mcp
+          - id: '23041'
+            sha: edf318643a459730aeba6b1b2a96d0de73ce09f9
+            package: research
+          - id: '23040'
+            sha: 6d1c680f4b7197e82b4d847ebaf57595ffc00b29
+            package: research
+          - id: '23039'
+            sha: f6640505614c509a630f6dc6d738c20631454059
+            package: research
+          - id: '23033'
+            sha: 1938349367ff13e4f7617837a4b96ce28418771a
+            package: research
+          - id: '23032'
+            sha: bfde062ae4ce4004d0d44e5d55453405aec5cc36
+            package: research
+          - id: '23031'
+            sha: a8459ecc1d7a4ea042706620d3619031c7e79a5f
+            package: research
+          - id: '23030'
+            sha: 4fed459d609e918518232ff15f9bf22a31d09f53
+            package: research
+          - id: '23029'
+            sha: 67bed61a18cffbda9faea83d35d77c9aa15dad78
+            package: research
+          - id: '23023'
+            sha: 1d7c5a09e0b371c951d4ddabea0095dbf2066ec7
+            package: dual
+          - id: '23022'
+            sha: 398fb1be99c1cb43bf6487e009a10f08739e207f
+            package: mcp
+          - id: '23021'
+            sha: 51d047b52fde0b4e8a4e543510477c8ae0d23798
+            package: mcp
+          - id: '23020'
+            sha: 4cef419023f5d030117d06e8bba9490ebeb5ba3d
+            package: mcp
+          - id: '23019'
+            sha: 8f7590e9bc07abdc11d43cb08f00de20c78d3727
+            package: mcp
+          - id: '23013'
+            sha: edcbf2ac9cfbd8e6546d8608e013112850598c9b
+            package: sdk
+          - id: '23012'
+            sha: 7dc9f1f477d1b71354e7a4ec1c65c9245e3c1122
+            package: sdk
+          - id: '23011'
+            sha: faa04e9d407cf7baaadc03a2c422be3154c5b020
+            package: sdk
+          - id: '23010'
+            sha: e5d109f044bd2fee01c1d46f3eaa59b57604ad3e
+            package: sdk
+          - id: '23009'
+            sha: f7049127e6a4c53a6e9f2e1caafcefcf16691c6a
+            package: sdk
+          - id: '22999'
+            sha: 7703c6c5b067d70f7b318c25faf8608ec86a9942
+            package: mcp
+          - id: '22997'
+            sha: d59128cf673b20ae5262c63a72e3b741af83f56f
+            package: mcp
+          - id: '22996'
+            sha: eb9bb7d06ebb3c7499f674667ec50736f203c538
+            package: sdk
+          - id: '22995'
+            sha: a439527c77977973299d0c77dfafc54ffd19db7e
+            package: sdk
+          - id: '22986'
+            sha: 92b3b23e709533e57d1055073503874c65a5449f
+            package: mcp
+          - id: '22985'
+            sha: f45cffde744e73e52297f79a2ce688e709b8a32c
+            package: mcp
+          - id: '22984'
+            sha: b5e56023bcee9e7c709cf03859e7409ede61b49e
+            package: sdk
+          - id: '22983'
+            sha: a2b1baa0aa0120717bc1d53118c27ea50a7dc287
+            package: sdk
+          - id: '22982'
+            sha: cf00230f4157d4bd98eea177a07998a4a180c749
+            package: sdk
+          - id: '22972'
+            sha: f73647a4b47e0af9c061c6d400f28df4c6694793
+            package: mcp
+          - id: '22971'
+            sha: a3c3a1c2eccec44838bd347d6920fe515aac4446
+            package: mcp
+          - id: '22960'
+            sha: 7c35df484569b10b919406cc1c74e061e7dc2a7e
+            package: sdk
+          - id: '22950'
+            sha: b467ee9ccf1c39f95b4d065210f350451ac3fdf8
+            package: mcp
+          - id: '22949'
+            sha: 3cb3d57bcebc0a29874134f2b6479d3807f493cc
+            package: mcp
+          - id: '22931'
+            sha: e10a50de33988b0c879fc99bddf827340cd52690
+            package: mcp
+          - id: '22919'
+            sha: f6acd85c7c84adb4dbd03a5916259a7d3c202c34
+            package: mcp
+          - id: '22419'
+            sha: 0fb1bdc5aad09f3bbcb118db5839d48e3366ffb7
+            package: mcp
+          - id: '22347'
+            sha: d90a0883018ce8a1096498aab9e7a6b04cef50ab
+            package: wav
+          - id: '22121'
+            sha: bfe70fe7f6a0bc44dacd775eb34c835a7c2fa112
+            package: frontend
+          - id: '21529'
+            sha: 057da207097062a16454019e85ae88bf75315665
+            package: responses
+          - id: 'main-sdk'
+            sha: 69b4819b1f488576234869b25433d35b26a28dd6
+            package: sdk
+          - id: 'main-mcp'
+            sha: 69b4819b1f488576234869b25433d35b26a28dd6
+            package: mcp
+          - id: 'main-research'
+            sha: 69b4819b1f488576234869b25433d35b26a28dd6
+            package: research
+          - id: 'main-calculators'
+            sha: 69b4819b1f488576234869b25433d35b26a28dd6
+            package: calculators
+          - id: 'main-news'
+            sha: 69b4819b1f488576234869b25433d35b26a28dd6
+            package: news
+          - id: 'main-network'
+            sha: 69b4819b1f488576234869b25433d35b26a28dd6
+            package: network
+          - id: 'main-cli'
+            sha: 69b4819b1f488576234869b25433d35b26a28dd6
+            package: cli
+          - id: 'main-gen'
+            sha: 69b4819b1f488576234869b25433d35b26a28dd6
+            package: gen
+          - id: 'main-infra'
+            sha: 69b4819b1f488576234869b25433d35b26a28dd6
+            package: infra
+    name: audit-${{ matrix.id }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ matrix.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24.11.1'
+      - name: Verify exact head and prefer current-main integration tree
+        env:
+          ID: ${{ matrix.id }}
+          SHA: ${{ matrix.sha }}
+          MAIN: 69b4819b1f488576234869b25433d35b26a28dd6
+        run: |
+          test "$(git rev-parse HEAD)" = "$SHA"
+          mode=head
+          if [[ "$ID" == main-* ]]; then
+            mode=baseline
+          elif git fetch --no-tags --depth=2 https://github.com/pollinations/pollinations.git "refs/pull/$ID/merge"; then
+            parents=$(git show -s --format=%P FETCH_HEAD)
+            if [ "$parents" = "$MAIN $SHA" ]; then
+              git checkout --detach FETCH_HEAD
+              mode=merged-tree
+            else
+              echo "Merge ref differs from pinned main/head; testing exact head"
+            fi
+          else
+            echo "No merge ref available; testing exact head"
+          fi
+          echo "AUDIT_TREE $ID $mode $(git rev-parse HEAD)"
+      - name: SDK and CLI checks
+        if: contains(fromJSON('["sdk","dual","cli"]'), matrix.package)
+        env:
+          PACKAGE: ${{ matrix.package }}
+        run: |
+          npm ci --workspace packages/sdk --include-workspace-root=false --ignore-scripts --no-audit --no-fund
+          npm test --prefix packages/sdk
+          npm run typecheck --prefix packages/sdk
+          if [ "$PACKAGE" = cli ]; then
+            npm ci --prefix packages/polli-cli --ignore-scripts --no-audit --no-fund
+            npm test --prefix packages/polli-cli
+          fi
+      - name: MCP core plus HTTP worker
+        if: contains(fromJSON('["mcp","dual"]'), matrix.package)
+        run: |
+          npm ci --prefix packages/mcp --ignore-scripts --no-audit --no-fund
+          npm test --prefix packages/mcp
+          npm ci --prefix apps/mcp/pollinations --ignore-scripts --no-audit --no-fund
+          npm test --prefix apps/mcp/pollinations
+      - name: Research and other public data tools
+        if: contains(fromJSON('["research","calculators","news","network"]'), matrix.package)
+        env:
+          PACKAGE: ${{ matrix.package }}
+        run: |
+          npm ci --prefix "apps/mcp/$PACKAGE" --ignore-scripts --no-audit --no-fund
+          npm test --prefix "apps/mcp/$PACKAGE"
+      - name: Gen, frontend and infra regression
+        if: contains(fromJSON('["gen","wav","responses","frontend","infra"]'), matrix.package)
+        env:
+          PACKAGE: ${{ matrix.package }}
+        run: |
+          npm ci --no-audit --no-fund
+          case "$PACKAGE" in
+            gen) npm test --workspace pollinations-gen -- test/text/responsesChatAdapter.test.ts test/wav-header.test.ts test/audio/lyria-billing.test.ts; npm run typecheck --workspace pollinations-gen ;;
+            wav) npm test --workspace pollinations-gen -- test/wav-header.test.ts test/audio/lyria-billing.test.ts; npm run typecheck --workspace pollinations-gen ;;
+            responses) npm test --workspace pollinations-gen -- test/text/responsesChatAdapter.test.ts; npm run typecheck --workspace pollinations-gen ;;
+            frontend) npm run build:frontend --workspace pollinations-enter ;;
+            infra) npm ci --prefix operations/monitoring/infra-watch --ignore-scripts --no-audit --no-fund; npm test --prefix operations/monitoring/infra-watch ;;
+          esac
