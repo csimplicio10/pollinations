@@ -279,3 +279,31 @@ for (const [name, assistant] of [
         assert.deepEqual(sent.messages, messages);
     });
 }
+
+test("generateText accepts nonempty record fields under Zod 4", () => {
+    const shape = textTools.find(([name]) => name === "generateText")[2];
+    const schema = z.object(shape);
+    const parameters = {
+        type: "object",
+        properties: { city: { type: "string" } },
+    };
+    const args = {
+        messages: [{ role: "user", content: "Weather?" }],
+        tools: [
+            {
+                type: "function",
+                function: { name: "weather", parameters },
+            },
+        ],
+        response_format: {
+            type: "json_schema",
+            json_schema: { schema: parameters },
+        },
+        logit_bias: { "123": -10, "456": 2 },
+    };
+    assert.deepEqual(schema.parse(args), args);
+    assert.equal(
+        schema.safeParse({ ...args, logit_bias: { "123": 0.5 } }).success,
+        false,
+    );
+});
