@@ -1,0 +1,190 @@
+name: POLLI 107U joint regression
+on:
+  push:
+    branches: [polli-lab/107u-joint]
+    paths: ['.github/workflows/polli-107u-joint.yml']
+permissions:
+  contents: read
+jobs:
+  combined:
+    if: github.repository == 'csimplicio10/pollinations'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - group: research
+            candidates: '[[23041,"edf318643a459730aeba6b1b2a96d0de73ce09f9","fix/research-datacite-missing-record"],[23040,"6d1c680f4b7197e82b4d847ebaf57595ffc00b29","fix/research-arxiv-invalid-feed"],[23039,"f6640505614c509a630f6dc6d738c20631454059","fix/research-wikidata-measurement-context"],[23033,"1938349367ff13e4f7617837a4b96ce28418771a","fix/research-clinicaltrials-measurement-types"],[23032,"bfde062ae4ce4004d0d44e5d55453405aec5cc36","fix/research-isbn-prefix"],[23031,"a8459ecc1d7a4ea042706620d3619031c7e79a5f","fix/research-worldbank-year-window"],[23030,"4fed459d609e918518232ff15f9bf22a31d09f53","fix/research-europepmc-source-links"],[23029,"67bed61a18cffbda9faea83d35d77c9aa15dad78","fix/research-pubchem-missing-mass"]]'
+          - group: sdk
+            candidates: '[[23043,"eed3415018b406476d8855c6219cac0443289dbe","fix/sdk-json-get-invalid-envelope"],[23023,"d169a6db5125a907d4c031d9d0df3e8a8d45b705","feat/clients-3d-generation-effort"],[23013,"3153653a58b9a8f5d7295710c30e978d96a0fc8e","feat/sdk-image-edit-controls"],[23012,"bc9dcacdb9ad12afa272f0213c62ff32d215868c","feat/sdk-native-image-controls"],[23011,"01c6690ba82e4692a73928b283cc743829afc163","feat/sdk-model-catalog-filters"],[23010,"0d249a5a10208aa5df9bcf62dc979636b3c00558","feat/sdk-audio-synthesis-controls"],[23009,"d9846013a491f5ff3c792c7fff58b863c639f5d5","feat/sdk-completion-token-limit"],[22996,"4eb748990049ffc99e363d2331d7471c8d920cff","feat/sdk-account-calendar-timezone"],[22995,"e7408e3bc3806d7cfce3b3e4bd9e3cba50a7d2db","feat/sdk-post-image-format-controls"],[22984,"44d7fcce736f731c7cf0a3ce497a4a00aef93eb5","feat/sdk-agent-caller-metadata"],[22983,"aeb34ea83fc0c42406d2bf43f1e3709582a5c0a5","feat/sdk-catalog-realtime-decision"],[22982,"1a196b0c1cfff8178a93b6df810e0b5788fd39ef","feat/sdk-usage-history-filters"],[22960,"a7b2343c9bf582fab0c65cfbe0d2fdcf58c21f9f","fix/sdk-responses-json-envelope"]]'
+          - group: mcp
+            candidates: '[[23042,"493e6bbd191df3a47f0e90bd12b026379027b3e0","fix/mcp-invalid-async-job-envelope"],[23023,"d169a6db5125a907d4c031d9d0df3e8a8d45b705","feat/clients-3d-generation-effort"],[23022,"398fb1be99c1cb43bf6487e009a10f08739e207f","fix/mcp-chat-invalid-envelope"],[23021,"51d047b52fde0b4e8a4e543510477c8ae0d23798","feat/mcp-chat-computer-use"],[23020,"4cef419023f5d030117d06e8bba9490ebeb5ba3d","fix/mcp-release-failed-audio-body"],[23019,"8f7590e9bc07abdc11d43cb08f00de20c78d3727","feat/mcp-account-calendar-windows"],[22999,"4cf82518962c696724ea55429b749afc1bda721f","feat/mcp-image-format-controls"],[22997,"42ec2ca04b4a3276c30b890aa003c45b8393bfa9","feat/mcp-model-status-traffic"],[22986,"92b3b23e709533e57d1055073503874c65a5449f","feat/mcp-usage-history-pagination"],[22985,"18862db038fa704d430c251f23e9b00d31abbe84","feat/mcp-catalog-health-filters"],[22972,"6561d2bea43d518e532cdd66328aed0460bd90ec","feat/mcp-agent-request-metadata"],[22971,"1ec691bece57a9d4e4fbc6843eaf52cbb3a65012","fix/mcp-transcription-temperature"],[22950,"c91e88228cd2d1ea33864c1007c43685a5489a9c","fix/mcp-catalog-realtime-decision"],[22949,"07b9ada0a9c4202c14afd7bc3ba83944d8af9516","fix/mcp-audio-video-reference"],[22931,"e10a50de33988b0c879fc99bddf827340cd52690","fix/mcp-model-reliability-validation"],[22919,"a5db0e915040c2bed9da5080335e44d2eff329b9","fix/mcp-audio-duration-seed-bounds"],[22419,"0577e709b68ec4756ce3d557754cce7778733ddb","fix/mcp-embedding-input-validation"]]'
+          - group: wav
+            candidates: '[[22347,"d90a0883018ce8a1096498aab9e7a6b04cef50ab","fix/wav-header-chunk-boundaries"]]'
+          - group: frontend
+            candidates: '[[22121,"bfe70fe7f6a0bc44dacd775eb34c835a7c2fa112","fix/tanstack-router-zod-dependency"]]'
+    name: joint-${{ matrix.group }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 69b4819b1f488576234869b25433d35b26a28dd6
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24.11.1'
+      - name: Build disposable integration tree and report unresolved overlaps
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PINNED_MAIN: 69b4819b1f488576234869b25433d35b26a28dd6
+          CANDIDATES: ${{ matrix.candidates }}
+          GROUP: ${{ matrix.group }}
+        run: |
+          python - <<'PY'
+          import os,sys,json,subprocess,tempfile,difflib,re
+          MAIN=os.environ["PINNED_MAIN"]
+          CASES=json.loads(os.environ["CANDIDATES"])
+          GROUP=os.environ["GROUP"]
+          REPO="csimplicio10/pollinations"
+          UPSTREAM="https://github.com/pollinations/pollinations.git"
+          FORK="https://github.com/"+REPO+".git"
+          os.environ["GIT_AUTHOR_NAME"]="POLLI audit"
+          os.environ["GIT_AUTHOR_EMAIL"]="41898282+github-actions[bot]@users.noreply.github.com"
+          os.environ["GIT_COMMITTER_NAME"]=os.environ["GIT_AUTHOR_NAME"]
+          os.environ["GIT_COMMITTER_EMAIL"]=os.environ["GIT_AUTHOR_EMAIL"]
+          def git(*args,check=True,inp=None,env=None):
+              p=subprocess.run(["git",*args],input=inp,stdout=subprocess.PIPE,stderr=subprocess.PIPE,env=env)
+              if check and p.returncode: raise RuntimeError("git "+args[0]+": "+p.stderr.decode(errors="replace")[:500])
+              return p
+          def out(*args):
+              return git(*args).stdout.decode().strip()
+          def fetch(sha):
+              if git("cat-file","-e",sha+"^{commit}",check=False).returncode:
+                  p=git("fetch","--quiet","--no-tags","--depth=1",FORK,sha,check=False)
+                  if p.returncode: git("fetch","--quiet","--no-tags","--depth=1",UPSTREAM,sha)
+              assert out("rev-parse",sha)==sha
+          def blob(sha,path):
+              p=git("show",sha+":"+path,check=False)
+              return p.stdout if not p.returncode else None
+          def edits(base,other):
+              return [(i,j,other[k:l]) for tag,i,j,k,l in difflib.SequenceMatcher(None,base,other,autojunk=False).get_opcodes() if tag!="equal"]
+          def conservative(base,ours,theirs,path):
+              if ours==theirs: return ours
+              if base==ours: return theirs
+              if base==theirs: return ours
+              if None in (base,ours,theirs): raise ValueError("add/delete conflict")
+              if b"\x00" in base+ours+theirs: raise ValueError("binary conflict")
+              with tempfile.TemporaryDirectory() as d:
+                  for name,data in [("ours",ours),("base",base),("theirs",theirs)]:
+                      open(os.path.join(d,name),"wb").write(data)
+                  p=git("merge-file","-p",os.path.join(d,"ours"),os.path.join(d,"base"),os.path.join(d,"theirs"),check=False)
+                  if p.returncode==0: return p.stdout
+              a,b,c=[s.splitlines(keepends=True) for s in (base,ours,theirs)]
+              eo,et=edits(a,b),edits(a,c)
+              combined=eo[:]
+              for x,y,repl in et:
+                  hits=[]
+                  for i,(u,v,r) in enumerate(combined):
+                      # Adjacent insertions at a replacement boundary may be ambiguous.
+                      if (u==v and x==y and u==x) or (u==v and x<=u<=y) or (x==y and u<=x<=v) or (max(u,x)<min(v,y)):
+                          hits.append(i)
+                  if not hits:
+                      combined.append((x,y,repl))
+                  elif len(hits)==1 and combined[hits[0]]==(x,y,repl):
+                      continue
+                  elif len(hits)==1 and x==y==len(a) and combined[hits[0]][0:2]==(x,y) and re.search(r"\.test\.(js|ts)$",path):
+                      old=combined[hits[0]][2]
+                      combined[hits[0]]=(x,y,old+repl)
+                  else:
+                      raise ValueError("overlapping line edits")
+              result=a[:]
+              for x,y,r in sorted(combined,key=lambda z:(z[0],z[1]),reverse=True): result[x:y]=r
+              return b"".join(result)
+          
+          fetch(MAIN)
+          tree=out("rev-parse",MAIN+"^{tree}")
+          blocked=[]
+          for n,head,branch in sorted(CASES):
+              try:
+                  # Some PRs predate main. Compare the pinned refs to identify the real common ancestor.
+                  comp=json.loads(subprocess.check_output(["gh","api",f"repos/pollinations/pollinations/compare/{MAIN}...{head}"],text=True))
+                  base=comp["merge_base_commit"]["sha"]
+                  fetch(base); fetch(head)
+                  paths=out("diff","--name-only","--no-renames",base,head).splitlines()
+                  prefix={"sdk":"packages/sdk/","mcp":"packages/mcp/","research":"apps/mcp/research/","wav":"gen.pollinations.ai/","frontend":"enter.pollinations.ai/"}[GROUP]
+                  paths=[f for f in paths if f.startswith(prefix) or GROUP=="frontend" and f=="package-lock.json"]
+                  if not paths or len(paths)>8: raise ValueError("unexpected path set")
+                  merged={}
+                  for path in paths:
+                      try: merged[path]=conservative(blob(base,path),blob(tree,path),blob(head,path),path)
+                      except ValueError as e: raise ValueError(path+": "+str(e))
+                  git("read-tree",tree)
+                  for path,data in merged.items():
+                      if data is None: raise ValueError("unexpected deletion "+path)
+                      sha=git("hash-object","-w","--stdin",inp=data).stdout.decode().strip()
+                      git("update-index","--add","--cacheinfo","100644,"+sha+","+path)
+                  candidate=out("write-tree")
+                  git("diff","--check",tree,candidate)
+                  tree=candidate
+                  print("JOINT_APPLIED",n,head,flush=True)
+              except Exception as e:
+                  blocked.append(n)
+                  print("JOINT_BLOCKED",n,str(e)[:500],flush=True)
+          commit=git("commit-tree",tree,"-p",MAIN,inp=b"Temporary integrated audit tree\n").stdout.decode().strip()
+          git("checkout","--detach",commit)
+          print("JOINT_TREE",GROUP,commit,"blocked",json.dumps(blocked),flush=True)
+          open(os.path.join(os.environ["RUNNER_TEMP"],"polli-blocked.json"),"w").write(json.dumps(blocked))
+          
+          PY
+      - name: Integrated tests (no credentials)
+        env:
+          GROUP: ${{ matrix.group }}
+        run: |
+          case "$GROUP" in
+            sdk)
+              npm ci --workspace packages/sdk --include-workspace-root=false --ignore-scripts --no-audit --no-fund
+              npm test --prefix packages/sdk
+              npm run typecheck --prefix packages/sdk ;;
+            mcp)
+              npm ci --prefix packages/mcp --ignore-scripts --no-audit --no-fund
+              npm test --prefix packages/mcp
+              npm ci --prefix apps/mcp/pollinations --ignore-scripts --no-audit --no-fund
+              npm test --prefix apps/mcp/pollinations ;;
+            research)
+              npm ci --prefix apps/mcp/research --ignore-scripts --no-audit --no-fund
+              npm test --prefix apps/mcp/research ;;
+            wav)
+              npm ci --no-audit --no-fund
+              npm test --workspace pollinations-gen -- test/wav-header.test.ts test/audio/lyria-billing.test.ts
+              npm run typecheck --workspace pollinations-gen ;;
+            frontend)
+              npm ci --no-audit --no-fund
+              npm run build:frontend --workspace pollinations-enter ;;
+          esac
+      - name: Require full integration
+        if: always()
+        run: python -c 'import json,os; assert not json.load(open(os.path.join(os.environ["RUNNER_TEMP"],"polli-blocked.json")))'
+  final-3d:
+    if: github.repository == 'csimplicio10/pollinations'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: d169a6db5125a907d4c031d9d0df3e8a8d45b705
+          fetch-depth: 3
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24.11.1'
+      - run: |
+          test "$(git rev-parse HEAD)" = d169a6db5125a907d4c031d9d0df3e8a8d45b705
+          git merge-base --is-ancestor 69b4819b1f488576234869b25433d35b26a28dd6 HEAD
+          npm ci --workspace packages/sdk --include-workspace-root=false --ignore-scripts --no-audit --no-fund
+          npm test --prefix packages/sdk
+          npm run typecheck --prefix packages/sdk
+          npm ci --prefix packages/mcp --ignore-scripts --no-audit --no-fund
+          npm test --prefix packages/mcp
+          npm ci --prefix apps/mcp/pollinations --ignore-scripts --no-audit --no-fund
+          npm test --prefix apps/mcp/pollinations
+          npm exec --yes --package=@biomejs/biome@2.5.15 -- biome check packages/mcp/src/services/model3dService.js packages/mcp/test/imageService.test.js packages/sdk/src/client.ts packages/sdk/src/client.test.ts packages/sdk/src/types.ts
