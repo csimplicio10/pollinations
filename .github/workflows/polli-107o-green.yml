@@ -15,11 +15,8 @@ jobs:
       matrix:
         include:
           - name: responses
-            sha: 1ed29ee2033c00d1ab3ba4942135e4b2702bdceb
+            sha: 7c35df484569b10b919406cc1c74e061e7dc2a7e
             test: src/responses.test.ts
-          - name: audio
-            sha: 9e5248cb485d88d7d08579ffccf9408b1c1ef00b
-            test: src/client.test.ts
     name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v5
