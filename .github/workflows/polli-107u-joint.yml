@@ -125,6 +125,17 @@ jobs:
                               b=a+b'        if (options.timezone) params.set("timezone", options.timezone);\n'
                               assert src.count(a)==4 and b not in src
                               merged[path]=src.replace(a,b)
+                          elif n==22996 and path=="packages/sdk/src/types.ts":
+                              for a,b in (
+                                  (b'export interface UsageOptions {\n', b'    /** IANA time zone for calendar windows; defaults to UTC. */\n    timezone?: string;\n'),
+                                  (b'export interface DailyUsageOptions {\n', b'    /** IANA time zone for calendar windows and date buckets; defaults to UTC. */\n    timezone?: string;\n'),
+                              ):
+                                  assert src.count(a)==1 and a+b not in src
+                                  src=src.replace(a,a+b)
+                              a=b'    "days" | "granularity" | "period"\n>;'
+                              b=b'    "days" | "granularity" | "period" | "timezone"\n>;'
+                              assert src.count(a)==1
+                              merged[path]=src.replace(a,b)
                           elif n==23019 and path=="packages/mcp/src/services/accountService.js":
                               a=b'    { daily, days, limit, model, key, before, before_event_id },'
                               b=b'    { daily, days, limit, model, key, before, before_event_id, granularity, period, timezone },'
