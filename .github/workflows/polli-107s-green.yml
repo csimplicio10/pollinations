@@ -1,0 +1,119 @@
+name: POLLI 107S GREEN
+on:
+  push:
+    branches: [polli-lab/107s-green]
+    paths: ['.github/workflows/polli-107s-green.yml']
+permissions:
+  contents: read
+jobs:
+  validate:
+    if: github.repository == 'csimplicio10/pollinations'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: tokens
+            package: sdk
+            sha: 0c156cfcb669dfc1cbc820568f58ce1c392adb05
+            test: src/client.test.ts
+            source: packages/sdk/src/client.ts
+          - name: audio-controls
+            package: sdk
+            sha: e5d109f044bd2fee01c1d46f3eaa59b57604ad3e
+            test: src/client.test.ts
+            source: packages/sdk/src/client.ts
+          - name: catalog
+            package: sdk
+            sha: 3dba054d3e2a630640e51ebef6dd9e5237f07508
+            test: src/client.test.ts
+            source: packages/sdk/src/client.ts packages/sdk/src/helpers.ts packages/sdk/src/index.ts
+          - name: native-image
+            package: sdk
+            sha: 7dc9f1f477d1b71354e7a4ec1c65c9245e3c1122
+            test: src/client.test.ts
+            source: packages/sdk/src/client.ts
+          - name: image-edit
+            package: sdk
+            sha: edcbf2ac9cfbd8e6546d8608e013112850598c9b
+            test: src/client.test.ts
+            source: packages/sdk/src/client.ts
+          - name: calendar
+            package: mcp
+            sha: 8c8eea74d004ed91911082852e843d90d08e93d9
+            test: packages/mcp/test/accountService.test.js
+            source: packages/mcp/src/services/accountService.js
+          - name: audio-release
+            package: mcp
+            sha: 4cef419023f5d030117d06e8bba9490ebeb5ba3d
+            test: packages/mcp/test/audioService.test.js
+            source: packages/mcp/src/services/audioService.js
+          - name: computer-use
+            package: mcp
+            sha: 51d047b52fde0b4e8a4e543510477c8ae0d23798
+            test: packages/mcp/test/textService.test.js
+            source: packages/mcp/src/services/textService.js
+          - name: chat-envelope
+            package: mcp
+            sha: 398fb1be99c1cb43bf6487e009a10f08739e207f
+            test: packages/mcp/test/textService.test.js
+            source: packages/mcp/src/services/textService.js
+          - name: 3d-sdk
+            package: sdk
+            sha: a867eba04554add95450ead606cfbb44d87b5ad7
+            test: src/client.test.ts
+            source: packages/sdk/src/client.ts
+          - name: 3d-mcp
+            package: mcp
+            sha: a867eba04554add95450ead606cfbb44d87b5ad7
+            test: packages/mcp/test/imageService.test.js
+            source: packages/mcp/src/services/model3dService.js
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ matrix.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24.11.1'
+      - name: Verify candidate SHA
+        env:
+          EXPECTED: ${{ matrix.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED"
+      - if: matrix.package == 'sdk'
+        run: npm ci --workspace packages/sdk --include-workspace-root=false --ignore-scripts --no-audit --no-fund
+      - if: matrix.package == 'mcp'
+        run: npm ci --prefix packages/mcp --ignore-scripts --no-audit --no-fund
+      - name: Focused SDK regression
+        if: matrix.package == 'sdk'
+        env:
+          TEST: ${{ matrix.test }}
+        run: npm test --prefix packages/sdk -- "$TEST"
+      - name: Full SDK suite
+        if: matrix.package == 'sdk'
+        run: npm test --prefix packages/sdk
+      - name: SDK typecheck
+        if: matrix.package == 'sdk'
+        run: npm run typecheck --prefix packages/sdk
+      - name: Focused MCP regression
+        if: matrix.package == 'mcp'
+        env:
+          TEST: ${{ matrix.test }}
+        run: node --test "$TEST"
+      - name: Full MCP suite
+        if: matrix.package == 'mcp'
+        run: npm test --prefix packages/mcp
+      - name: Biome
+        env:
+          TEST: ${{ matrix.test }}
+          SOURCE: ${{ matrix.source }}
+          PACKAGE: ${{ matrix.package }}
+        run: |
+          read -r -a sources <<< "$SOURCE"
+          if [ "$PACKAGE" = sdk ]; then
+            npm exec --yes --package=@biomejs/biome@2.5.15 -- biome check "${sources[@]}" packages/sdk/src/types.ts "packages/sdk/$TEST"
+          else
+            npm exec --yes --package=@biomejs/biome@2.5.15 -- biome check "${sources[@]}" "$TEST"
+          fi
