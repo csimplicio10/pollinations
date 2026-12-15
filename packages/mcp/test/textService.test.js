@@ -279,3 +279,31 @@ for (const [name, assistant] of [
         assert.deepEqual(sent.messages, messages);
     });
 }
+
+test("generateText preserves message-level prompt cache controls", async (t) => {
+    const original = globalThis.fetch;
+    t.after(() => {
+        globalThis.fetch = original;
+    });
+    let sent;
+    globalThis.fetch = async (input, init) => {
+        if (String(input).endsWith("/text/models"))
+            return Response.json([{ name: "test-model" }]);
+        sent = JSON.parse(init.body);
+        return Response.json({ choices: [{ message: { content: "OK" } }] });
+    };
+    const [, , shape, generateText] = textTools.find(
+        ([name]) => name === "generateText",
+    );
+    const messages = [
+        {
+            role: "system",
+            content: "Static context",
+            cache_control: { type: "ephemeral" },
+        },
+        { role: "user", content: "Continue" },
+    ];
+    const params = z.object(shape).parse({ model: "test-model", messages });
+    await generateText(params, { http: { authInfo: { token: "sk_test" } } });
+    assert.deepEqual(sent.messages, messages);
+});
