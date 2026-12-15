@@ -1,0 +1,50 @@
+name: POLLI 107P GREEN
+on:
+  push:
+    branches: [polli-lab/107p-green]
+    paths: ['.github/workflows/polli-107p-green.yml']
+permissions:
+  contents: read
+jobs:
+  validate:
+    if: github.repository == 'csimplicio10/pollinations'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: temperature
+            sha: 108c8f2bd86e1c84d20ee0d2ffb557f0e3ab9075
+            test: packages/mcp/test/audioService.test.js
+            source: packages/mcp/src/services/audioService.js
+          - name: metadata
+            sha: e869308b592559b67e9434444daf221c20366dda
+            test: packages/mcp/test/textService.test.js
+            source: packages/mcp/src/services/textService.js
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ matrix.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24.11.1'
+      - name: Verify and install
+        env:
+          EXPECTED: ${{ matrix.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          npm ci --prefix packages/mcp --ignore-scripts --no-audit --no-fund
+      - name: Focused regression
+        env:
+          TEST: ${{ matrix.test }}
+        run: node --test "$TEST"
+      - name: Full MCP suite
+        run: npm test --prefix packages/mcp
+      - name: Biome
+        env:
+          TEST: ${{ matrix.test }}
+          SOURCE: ${{ matrix.source }}
+        run: npm exec --yes --package=@biomejs/biome@2.5.15 -- biome check "$SOURCE" "$TEST"
