@@ -19,7 +19,7 @@ jobs:
             test: src/responses.test.ts
             count: 5
           - name: audio
-            sha: d32551ad90bc01fe1763a5fa2c75d8e1810d5f33
+            sha: b169ac59cdc14cb62f80a7c8e8fc7dab1b5edc93
             test: src/client.test.ts
             count: 1
     name: ${{ matrix.name }}
