@@ -19,7 +19,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PINNED_MAIN: 69b4819b1f488576234869b25433d35b26a28dd6
-          CANDIDATES: '[[23023,"1d7c5a09e0b371c951d4ddabea0095dbf2066ec7","feat/clients-3d-generation-effort"],[23013,"edcbf2ac9cfbd8e6546d8608e013112850598c9b","feat/sdk-image-edit-controls"],[23012,"7dc9f1f477d1b71354e7a4ec1c65c9245e3c1122","feat/sdk-native-image-controls"],[23011,"faa04e9d407cf7baaadc03a2c422be3154c5b020","feat/sdk-model-catalog-filters"],[23010,"e5d109f044bd2fee01c1d46f3eaa59b57604ad3e","feat/sdk-audio-synthesis-controls"],[23009,"f7049127e6a4c53a6e9f2e1caafcefcf16691c6a","feat/sdk-completion-token-limit"],[22999,"7703c6c5b067d70f7b318c25faf8608ec86a9942","feat/mcp-image-format-controls"],[22997,"d59128cf673b20ae5262c63a72e3b741af83f56f","feat/mcp-model-status-traffic"],[22996,"eb9bb7d06ebb3c7499f674667ec50736f203c538","feat/sdk-account-calendar-timezone"],[22995,"a439527c77977973299d0c77dfafc54ffd19db7e","feat/sdk-post-image-format-controls"],[22985,"f45cffde744e73e52297f79a2ce688e709b8a32c","feat/mcp-catalog-health-filters"],[22984,"b5e56023bcee9e7c709cf03859e7409ede61b49e","feat/sdk-agent-caller-metadata"],[22983,"a2b1baa0aa0120717bc1d53118c27ea50a7dc287","feat/sdk-catalog-realtime-decision"],[22982,"cf00230f4157d4bd98eea177a07998a4a180c749","feat/sdk-usage-history-filters"],[22972,"f73647a4b47e0af9c061c6d400f28df4c6694793","feat/mcp-agent-request-metadata"],[22971,"a3c3a1c2eccec44838bd347d6920fe515aac4446","fix/mcp-transcription-temperature"],[22950,"b467ee9ccf1c39f95b4d065210f350451ac3fdf8","fix/mcp-catalog-realtime-decision"],[22949,"3cb3d57bcebc0a29874134f2b6479d3807f493cc","fix/mcp-audio-video-reference"]]'
+          CANDIDATES: '[[22999,"7703c6c5b067d70f7b318c25faf8608ec86a9942","feat/mcp-image-format-controls"],[22997,"d59128cf673b20ae5262c63a72e3b741af83f56f","feat/mcp-model-status-traffic"],[22996,"eb9bb7d06ebb3c7499f674667ec50736f203c538","feat/sdk-account-calendar-timezone"],[22995,"a439527c77977973299d0c77dfafc54ffd19db7e","feat/sdk-post-image-format-controls"],[22985,"f45cffde744e73e52297f79a2ce688e709b8a32c","feat/mcp-catalog-health-filters"],[22984,"b5e56023bcee9e7c709cf03859e7409ede61b49e","feat/sdk-agent-caller-metadata"],[22983,"a2b1baa0aa0120717bc1d53118c27ea50a7dc287","feat/sdk-catalog-realtime-decision"],[22982,"cf00230f4157d4bd98eea177a07998a4a180c749","feat/sdk-usage-history-filters"],[22972,"f73647a4b47e0af9c061c6d400f28df4c6694793","feat/mcp-agent-request-metadata"],[22971,"a3c3a1c2eccec44838bd347d6920fe515aac4446","fix/mcp-transcription-temperature"],[22950,"b467ee9ccf1c39f95b4d065210f350451ac3fdf8","fix/mcp-catalog-realtime-decision"],[22949,"3cb3d57bcebc0a29874134f2b6479d3807f493cc","fix/mcp-audio-video-reference"]]'
         run: |
           python - <<'PY'
           import os,sys,json,subprocess,tempfile,difflib,re
@@ -81,10 +81,12 @@ jobs:
               for x,y,r in sorted(combined,key=lambda z:(z[0],z[1]),reverse=True): result[x:y]=r
               return b"".join(result)
           fetch(MAIN)
+          if out("ls-remote","--heads",UPSTREAM,"refs/heads/main").split()[0] != MAIN:
+              raise RuntimeError("Upstream main changed; regenerate pinned audit")
           for n,head,branch in CASES:
               try:
                   meta=json.loads(subprocess.check_output(["gh","api",f"repos/pollinations/pollinations/pulls/{n}"],text=True))
-                  if meta["state"]!="open" or meta["head"]["sha"]!=head or meta["head"]["repo"]["full_name"]!=REPO or meta["base"]["sha"]!=MAIN:
+                  if meta["state"]!="open" or meta["head"]["sha"]!=head or meta["head"]["repo"]["full_name"]!=REPO or meta["base"]["ref"]!="main":
                       raise ValueError("upstream head/base moved")
                   comp=json.loads(subprocess.check_output(["gh","api",f"repos/pollinations/pollinations/compare/{MAIN}...csimplicio10:{branch}"],text=True))
                   base=comp["merge_base_commit"]["sha"]
