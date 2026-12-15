@@ -1,0 +1,123 @@
+name: POLLI 107U conflict candidates
+on:
+  push:
+    branches: [polli-lab/107u-conflicts]
+    paths: ['.github/workflows/polli-107u-conflicts.yml']
+permissions:
+  contents: write
+jobs:
+  prepare:
+    if: github.repository == 'csimplicio10/pollinations'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 69b4819b1f488576234869b25433d35b26a28dd6
+          persist-credentials: false
+      - name: Prepare non-overwriting merge candidates without executing repository code
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PINNED_MAIN: 69b4819b1f488576234869b25433d35b26a28dd6
+          CANDIDATES: '[[23023,"1d7c5a09e0b371c951d4ddabea0095dbf2066ec7","feat/clients-3d-generation-effort"],[23013,"edcbf2ac9cfbd8e6546d8608e013112850598c9b","feat/sdk-image-edit-controls"],[23012,"7dc9f1f477d1b71354e7a4ec1c65c9245e3c1122","feat/sdk-native-image-controls"],[23011,"faa04e9d407cf7baaadc03a2c422be3154c5b020","feat/sdk-model-catalog-filters"],[23010,"e5d109f044bd2fee01c1d46f3eaa59b57604ad3e","feat/sdk-audio-synthesis-controls"],[23009,"f7049127e6a4c53a6e9f2e1caafcefcf16691c6a","feat/sdk-completion-token-limit"],[22999,"7703c6c5b067d70f7b318c25faf8608ec86a9942","feat/mcp-image-format-controls"],[22997,"d59128cf673b20ae5262c63a72e3b741af83f56f","feat/mcp-model-status-traffic"],[22996,"eb9bb7d06ebb3c7499f674667ec50736f203c538","feat/sdk-account-calendar-timezone"],[22995,"a439527c77977973299d0c77dfafc54ffd19db7e","feat/sdk-post-image-format-controls"],[22985,"f45cffde744e73e52297f79a2ce688e709b8a32c","feat/mcp-catalog-health-filters"],[22984,"b5e56023bcee9e7c709cf03859e7409ede61b49e","feat/sdk-agent-caller-metadata"],[22983,"a2b1baa0aa0120717bc1d53118c27ea50a7dc287","feat/sdk-catalog-realtime-decision"],[22982,"cf00230f4157d4bd98eea177a07998a4a180c749","feat/sdk-usage-history-filters"],[22972,"f73647a4b47e0af9c061c6d400f28df4c6694793","feat/mcp-agent-request-metadata"],[22971,"a3c3a1c2eccec44838bd347d6920fe515aac4446","fix/mcp-transcription-temperature"],[22950,"b467ee9ccf1c39f95b4d065210f350451ac3fdf8","fix/mcp-catalog-realtime-decision"],[22949,"3cb3d57bcebc0a29874134f2b6479d3807f493cc","fix/mcp-audio-video-reference"]]'
+        run: |
+          python - <<'PY'
+          import os,sys,json,subprocess,tempfile,difflib,re
+          MAIN=os.environ["PINNED_MAIN"]
+          CASES=json.loads(os.environ["CANDIDATES"])
+          REPO="csimplicio10/pollinations"
+          UPSTREAM="https://github.com/pollinations/pollinations.git"
+          FORK="https://github.com/"+REPO+".git"
+          os.environ["GIT_AUTHOR_NAME"]="POLLI audit"
+          os.environ["GIT_AUTHOR_EMAIL"]="41898282+github-actions[bot]@users.noreply.github.com"
+          os.environ["GIT_COMMITTER_NAME"]=os.environ["GIT_AUTHOR_NAME"]
+          os.environ["GIT_COMMITTER_EMAIL"]=os.environ["GIT_AUTHOR_EMAIL"]
+          def git(*args,check=True,inp=None,env=None):
+              p=subprocess.run(["git",*args],input=inp,stdout=subprocess.PIPE,stderr=subprocess.PIPE,env=env)
+              if check and p.returncode: raise RuntimeError("git "+args[0]+": "+p.stderr.decode(errors="replace")[:500])
+              return p
+          def out(*args):
+              return git(*args).stdout.decode().strip()
+          def fetch(sha):
+              if git("cat-file","-e",sha+"^{commit}",check=False).returncode:
+                  p=git("fetch","--quiet","--no-tags","--depth=1",FORK,sha,check=False)
+                  if p.returncode: git("fetch","--quiet","--no-tags","--depth=1",UPSTREAM,sha)
+              assert out("rev-parse",sha)==sha
+          def blob(sha,path):
+              p=git("show",sha+":"+path,check=False)
+              return p.stdout if not p.returncode else None
+          def edits(base,other):
+              return [(i,j,other[k:l]) for tag,i,j,k,l in difflib.SequenceMatcher(None,base,other,autojunk=False).get_opcodes() if tag!="equal"]
+          def conservative(base,ours,theirs,path):
+              if ours==theirs: return ours
+              if base==ours: return theirs
+              if base==theirs: return ours
+              if None in (base,ours,theirs): raise ValueError("add/delete conflict")
+              if b"\x00" in base+ours+theirs: raise ValueError("binary conflict")
+              with tempfile.TemporaryDirectory() as d:
+                  for name,data in [("ours",ours),("base",base),("theirs",theirs)]:
+                      open(os.path.join(d,name),"wb").write(data)
+                  p=git("merge-file","-p",os.path.join(d,"ours"),os.path.join(d,"base"),os.path.join(d,"theirs"),check=False)
+                  if p.returncode==0: return p.stdout
+              a,b,c=[s.splitlines(keepends=True) for s in (base,ours,theirs)]
+              eo,et=edits(a,b),edits(a,c)
+              combined=eo[:]
+              for x,y,repl in et:
+                  hits=[]
+                  for i,(u,v,r) in enumerate(combined):
+                      # Adjacent insertions at a replacement boundary may be ambiguous.
+                      if (u==v and x==y and u==x) or (u==v and x<=u<=y) or (x==y and u<=x<=v) or (max(u,x)<min(v,y)):
+                          hits.append(i)
+                  if not hits:
+                      combined.append((x,y,repl))
+                  elif len(hits)==1 and combined[hits[0]]==(x,y,repl):
+                      continue
+                  elif len(hits)==1 and x==y==len(a) and combined[hits[0]][0:2]==(x,y) and re.search(r"\.test\.(js|ts)$",path):
+                      old=combined[hits[0]][2]
+                      combined[hits[0]]=(x,y,old+repl)
+                  else:
+                      raise ValueError("overlapping line edits")
+              result=a[:]
+              for x,y,r in sorted(combined,key=lambda z:(z[0],z[1]),reverse=True): result[x:y]=r
+              return b"".join(result)
+          fetch(MAIN)
+          for n,head,branch in CASES:
+              try:
+                  meta=json.loads(subprocess.check_output(["gh","api",f"repos/pollinations/pollinations/pulls/{n}"],text=True))
+                  if meta["state"]!="open" or meta["head"]["sha"]!=head or meta["head"]["repo"]["full_name"]!=REPO or meta["base"]["sha"]!=MAIN:
+                      raise ValueError("upstream head/base moved")
+                  comp=json.loads(subprocess.check_output(["gh","api",f"repos/pollinations/pollinations/compare/{MAIN}...csimplicio10:{branch}"],text=True))
+                  base=comp["merge_base_commit"]["sha"]
+                  fetch(base); fetch(head)
+                  changes=out("diff","--name-only","--no-renames",base,head).splitlines()
+                  if not changes or len(changes)>8 or any(not re.fullmatch(r"(?:packages/(?:sdk|mcp)/)[A-Za-z0-9_./-]+\.(?:js|ts|md)",f) for f in changes):
+                      raise ValueError("unexpected changed file set "+str(changes))
+                  git("read-tree",MAIN)
+                  for path in changes:
+                      try:
+                          data=conservative(blob(base,path),blob(MAIN,path),blob(head,path),path)
+                      except ValueError as e:
+                          raise ValueError(path+": "+str(e))
+                      if data is None: raise ValueError("unexpected deletion "+path)
+                      sha=git("hash-object","-w","--stdin",inp=data).stdout.decode().strip()
+                      git("update-index","--add","--cacheinfo","100644,"+sha+","+path)
+                  tree=out("write-tree")
+                  commit=git("commit-tree",tree,"-p",head,"-p",MAIN,inp=f"Merge current main for PR #{n}; preserve both sides\n".encode()).stdout.decode().strip()
+                  git("diff","--check",MAIN,commit)
+                  actual=out("diff","--name-only",MAIN,commit).splitlines()
+                  if not actual or not set(actual).issubset(changes): raise ValueError("candidate change set mismatch")
+                  dest=f"refs/heads/polli-lab/107u-merge-{n}"
+                  # Only new candidate refs in the owner's fork. Never update PR branches here.
+                  old=out("ls-remote","--heads",FORK,dest)
+                  if old: raise ValueError("candidate ref already exists")
+                  token=os.environ["GH_TOKEN"]
+                  import base64
+                  auth=base64.b64encode(("x-access-token:"+token).encode()).decode()
+                  env=dict(os.environ,GIT_CONFIG_COUNT="1",GIT_CONFIG_KEY_0="http.https://github.com/.extraheader",GIT_CONFIG_VALUE_0="AUTHORIZATION: basic "+auth)
+                  push=git("push",FORK,commit+":"+dest,env=env,check=False)
+                  if push.returncode: raise ValueError("candidate push failed")
+                  print("MERGE_CANDIDATE",json.dumps({"n":n,"old":head,"sha":commit,"branch":branch,"files":actual}),flush=True)
+              except Exception as e:
+                  print("MERGE_BLOCKED",json.dumps({"n":n,"reason":str(e)[:450]}),flush=True)
+          
+          PY
