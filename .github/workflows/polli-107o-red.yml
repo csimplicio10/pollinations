@@ -1,0 +1,53 @@
+name: POLLI 107O RED
+on:
+  push:
+    branches: [polli-lab/107o-red]
+    paths: ['.github/workflows/polli-107o-red.yml']
+permissions:
+  contents: read
+jobs:
+  reproduce:
+    if: github.repository == 'csimplicio10/pollinations'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: responses
+            sha: 94d8b70c180a5c18f436347cd1a625ebd4a9524a
+            test: src/responses.test.ts
+            count: 5
+          - name: audio
+            sha: d32551ad90bc01fe1763a5fa2c75d8e1810d5f33
+            test: src/client.test.ts
+            count: 1
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ matrix.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24.11.1'
+      - name: Verify and install
+        env:
+          EXPECTED: ${{ matrix.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          npm ci --workspace packages/sdk --include-workspace-root=false --ignore-scripts --no-audit --no-fund
+      - name: Require regression failure
+        env:
+          TEST: ${{ matrix.test }}
+          COUNT: ${{ matrix.count }}
+          NO_COLOR: '1'
+          FORCE_COLOR: '0'
+        run: |
+          set +e
+          npm test --prefix packages/sdk -- "$TEST" > /tmp/red.log 2>&1
+          status=$?
+          set -e
+          cat /tmp/red.log
+          test "$status" = 1
+          grep -E "Tests +$COUNT failed" /tmp/red.log
