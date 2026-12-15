@@ -1,0 +1,49 @@
+name: POLLI 107O GREEN
+on:
+  push:
+    branches: [polli-lab/107o-green]
+    paths: ['.github/workflows/polli-107o-green.yml']
+permissions:
+  contents: read
+jobs:
+  validation:
+    if: github.repository == 'csimplicio10/pollinations'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: responses
+            sha: 1ed29ee2033c00d1ab3ba4942135e4b2702bdceb
+            test: src/responses.test.ts
+          - name: audio
+            sha: 9e5248cb485d88d7d08579ffccf9408b1c1ef00b
+            test: src/client.test.ts
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ matrix.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24.11.1'
+      - name: Verify and install
+        env:
+          EXPECTED: ${{ matrix.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          npm ci --workspace packages/sdk --include-workspace-root=false --ignore-scripts --no-audit --no-fund
+      - name: Focused regression
+        env:
+          TEST: ${{ matrix.test }}
+        run: npm test --prefix packages/sdk -- "$TEST"
+      - name: Full SDK suite
+        run: npm test --prefix packages/sdk
+      - name: Typecheck
+        run: npm run typecheck --prefix packages/sdk
+      - name: Biome
+        env:
+          TEST: ${{ matrix.test }}
+        run: npm exec --yes --package=@biomejs/biome@2.5.15 -- biome check packages/sdk/src/client.ts packages/sdk/src/types.ts "packages/sdk/$TEST"
